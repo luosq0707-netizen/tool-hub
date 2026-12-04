@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>CSV 防错行工具</title>
+<style>
+:root{color-scheme:light;--ink:#142d37;--muted:#4a646b;--line:#d2e0de;--accent:#075a55;--wash:#eaf4f1;--paper:#fff}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:#f5f8f7;color:var(--ink);font:16px/1.55 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+main{width:min(100% - 36px,752px);margin:66px auto 40px}
+header{margin-bottom:24px}
+h1{margin:0 0 6px;font-size:clamp(30px,5.8vw,44px);font-weight:760;letter-spacing:-.05em;line-height:1.18}
+p{margin:0} .muted{color:var(--muted)}
+.panel{padding:24px;border:1px solid var(--line);border-radius:18px;background:var(--paper)}
+.drop{display:grid;justify-items:center;gap:6px;cursor:pointer;padding:28px 14px;border:1.5px dashed #8babaa;border-radius:12px;background:#f7fbfa;text-align:center}
+.drop:hover,.drop.over{border-color:var(--accent);background:var(--wash)}
+.drop strong{font-size:17px}.drop span{font-size:14px;color:var(--muted)}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0}.drop:focus-within{outline:3px solid #277770;outline-offset:3px}
+.settings{display:flex;flex-wrap:wrap;gap:10px 18px;margin-top:16px;color:var(--muted);font-size:13px}
+.settings label{display:flex;align-items:center;gap:7px}
+select{font:inherit;color:var(--ink);background:white;border:1px solid #cad9d6;border-radius:7px;padding:4px 8px}
+.status{padding:14px 0 0;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.status[data-error=true]{color:#963626}
+.result{margin-top:19px;padding-top:18px;border-top:1px solid var(--line)}
+.file-name{font-size:16px;font-weight:680;overflow-wrap:anywhere}
+.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 16px}
+.metric{min-width:0;padding:8px 11px;border-radius:8px;background:var(--wash);color:var(--muted);font-size:13px}
+.metric b{display:block;color:var(--ink);font-size:22px;line-height:1.25;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.note{color:var(--muted);font-size:13px;margin:0 0 10px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.action button{width:100%;padding:10px 12px;border:1px solid #adbfbc;border-radius:8px;color:var(--accent);background:#fff;font:inherit;font-weight:680;cursor:pointer}
+.action button.primary{border-color:var(--accent);background:var(--accent);color:#fff}
+.action button:hover{filter:brightness(.93)}.action button:disabled{opacity:.5;cursor:default}
+.action p{padding-top:5px;color:var(--muted);font-size:13px}
+footer{margin:15px 2px;color:var(--muted);font-size:13px}
+:focus-visible{outline:3px solid #277770;outline-offset:3px}
+@media(max-width:500px){main{margin-top:32px}.panel{padding:15px}.actions{grid-template-columns:1fr}.metric{padding-inline:7px}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>CSV 防错行工具</h1>
+    <p class="muted">把带换行的 CSV 转成适合在 WPS 打开的文件。</p>
+  </header>
+  <section class="panel" aria-label="导入与转换">
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept=".csv,text/csv,.tsv,text/tab-separated-values,.txt">
+      <strong>拖入 CSV，或点击选择文件</strong>
+      <span>首行作为表头</span>
+    </label>
+    <div class="settings">
+      <label for="encoding">编码
+        <select id="encoding"><option value="auto">自动识别</option><option value="utf-8">UTF-8</option><option value="gb18030">GB18030 / GBK</option><option value="utf-16le">UTF-16 LE</option><option value="utf-16be">UTF-16 BE</option></select>
+      </label>
+      <label for="delimiter">分隔符
+        <select id="delimiter"><option value=",">逗号</option><option value=";">分号</option><option value="tab">制表符</option></select>
+      </label>
+    </div>
+    <p class="status" id="status" role="status" aria-live="polite" hidden></p>
+    <div class="result" id="result" hidden>
+      <div class="file-name" id="name"></div>
+      <div class="metrics">
+        <div class="metric"><b id="records"></b>条数据</div>
+        <div class="metric"><b id="columns"></b>列</div>
+        <div class="metric"><b id="breaks"></b>处单元格内换行</div>
+      </div>
+      <p class="note" id="details"></p>
+      <div class="actions">
+        <div class="action"><button class="primary" id="xlsx">下载 XLSX</button><p>保留单元格内换行，适合在 WPS 中核对和筛选。</p></div>
+        <div class="action"><button id="csv">下载单行 CSV</button><p id="marker"></p></div>
+      </div>
+    </div>
+  </section>
+  <footer>文件在当前浏览器中离线处理。界面只显示文件名和统计，不显示病历正文。</footer>
+</main>
+<script>
+'use strict';
+const utf8 = new TextEncoder();
+const source = id => document.getElementById(id);
+let currentFile = null;
+let currentData = null;
+let revision = 0;
+
+function decode(bytes, choice) {
+  const labels = {'utf-8':'UTF-8', gb18030:'GB18030 / GBK', 'utf-16le':'UTF-16 LE', 'utf-16be':'UTF-16 BE'};
+  let options = [choice];
+  if (choice === 'auto') {
+    if (bytes[0] === 0xff && bytes[1] === 0xfe) options = ['utf-16le'];
+    else if (bytes[0] === 0xfe && bytes[1] === 0xff) options = ['utf-16be'];
+    else if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) options = ['utf-8'];
+    else options = ['utf-8','gb18030'];
+  }
+  for (const coding of options) {
+    try {
+      const text = new TextDecoder(coding, {fatal:true}).decode(bytes);
+      if (!text.includes('\u0000')) return {text, label: labels[coding]};
+    } catch (error) {
+      if (!(error instanceof TypeError)) throw error;
+    }
+  }
+  throw new Error('无法按当前编码读取文件。请选用正确的编码后重试。');
+}
+
+function parseCsv(text, delimiter) {
+  const rows = [];
+  let row = [], line = 1, recordLine = 1, fieldStart = 0, segments = null;
+  let state = 'start';
+  let breaks = 0;
+  function fail(message) {
+    throw new Error(`第 ${rows.length+1} 条记录（从文件第 ${recordLine} 行开始）。${message}`);
+  }
+  function record() {
+    if (rows.length && row.length !== rows[0].length) {
+      fail(`这一条有 ${row.length} 列，表头有 ${rows[0].length} 列。请检查分隔符或源文件。`);
+    }
+    rows.push(row);
+    row = [];
+  }
+  for (let index=0; index<text.length; index++) {
+    const char = text[index];
+    const isBreak = char === '\n' || char === '\r';
+    const pairedBreak = char === '\r' && text[index+1] === '\n';
+    if (state === 'quoted') {
+      if (char === '"') {
+        segments.push(text.slice(fieldStart,index));
+        if (text[index+1] === '"') {
+          segments.push('"');
+          fieldStart = ++index + 1;
+        } else state = 'closed';
+      } else if (isBreak) {
+        breaks++;
+        line++;
+        if (pairedBreak) index++;
+      }
+      continue;
+    }
+    if (char === delimiter || isBreak) {
+      row.push(state === 'closed' ? segments.join('') : text.slice(fieldStart,index));
+      state = 'start';
+      if (isBreak) {
+        record();
+        if (pairedBreak) index++;
+        recordLine = ++line;
+      }
+      fieldStart = index + 1;
+    } else if (char === '"') {
+      if (state !== 'start') fail(`第 ${row.length+1} 列的双引号位置不正确。`);
+      state = 'quoted';
+      segments = [];
+      fieldStart = index + 1;
+    } else {
+      if (state === 'closed') fail(`第 ${row.length+1} 列的结束引号后还有内容。`);
+      state = 'unquoted';
+    }
+  }
+  if (state === 'quoted') fail(`第 ${row.length+1} 列缺少结束引号。`);
+  if (fieldStart < text.length || row.length || state === 'closed') {
+    row.push(state === 'closed' ? segments.join('') : text.slice(fieldStart));
+    record();
+  }
+  if (!rows.length) throw new Error('文件为空。');
+  if (rows[0].every(text => !text.trim())) throw new Error('首行表头为空。请检查源文件。');
+  return {rows, breaks};
+}
+
+// SpreadsheetML worksheet limits. Split only the fields that exceed either limit.
+const MAX_TEXT = 32767;
+const MAX_BREAKS = 253;
+const linePattern = /\r\n|\r|\n/g;
+const forbiddenXml = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/;
+function partsForCell(text) {
+  if (text.length <= MAX_TEXT && (text.match(linePattern)?.length ?? 0) <= MAX_BREAKS) return [text];
+  const parts = [];
+  let start = 0, breaks = 0;
+  for (let index=0; index<text.length;) {
+    const code = text.codePointAt(index);
+    const isBreak = code === 10 || code === 13;
+    const width = code > 0xffff || (code === 13 && text[index+1] === '\n') ? 2 : 1;
+    if (index + width - start > MAX_TEXT || (isBreak && breaks === MAX_BREAKS)) {
+      parts.push(text.slice(start,index));
+      start = index;
+      breaks = 0;
+    }
+    if (isBreak) breaks++;
+    index += width;
+  }
+  parts.push(text.slice(start));
+  return parts;
+}
+
+function planWorkbook(rows) {
+  const widths = rows[0].map(() => 1);
+  let firstInvalid = '', splitCells = 0;
+  const split = new Map();
+  for (const [r,row] of rows.entries()) {
+    for (const [c,text] of row.entries()) {
+      if (!firstInvalid && forbiddenXml.test(text)) firstInvalid = `第 ${r+1} 行、第 ${c+1} 列含有 XLSX 无法保存的控制字符。`;
+      const parts = partsForCell(text);
+      if (parts.length > 1) {
+        splitCells++;
+        widths[c] = Math.max(widths[c],parts.length);
+        split.set(r*row.length+c,parts);
+      }
+    }
+  }
+  const columns = widths.reduce((sum, width) => sum+width,0);
+  const problem = firstInvalid || (rows.length > 1048576 || columns > 16384 ? '数据超出单个 XLSX 工作表的行列上限。' : '');
+  return {widths, columns, split, splitCells, problem};
+}
+
+function chooseMarker(rows) {
+  const occurs = marker => rows.some(row => row.some(text => text.includes(marker)));
+  if (!occurs('⏎')) return '⏎';
+  let count = 1;
+  while (occurs(`⟦换行${count}⟧`)) count++;
+  return `⟦换行${count}⟧`;
+}
+
+function flatCsv(rows, marker) {
+  const chunks = rows.map(row => row.map(text => '"' + text.replace(linePattern,marker).replaceAll('"','""') + '"').join(',') + '\r\n');
+  return new Blob(['\ufeff', ...chunks],{type:'text/csv;charset=utf-8'});
+}
+
+const xmlHeader = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+const mainNS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+const relNS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+const packageNS = 'http://schemas.openxmlformats.org/package/2006/relationships';
+const mimeXlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+function xmlText(text) {
+  return text.replace(/_x[0-9a-f]{4}_/gi, token => '_x005F_'+token.slice(1))
+    .replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('\r','&#13;');
+}
+function columnName(index) {
+  let label = '';
+  for (let n=index+1; n>0; n=Math.floor((n-1)/26)) label = String.fromCharCode(65+(n-1)%26)+label;
+  return label;
+}
+const crcTable = Uint32Array.from({length:256},(_,i) => {
+  for (let bit=0; bit<8; bit++) i = (i>>>1) ^ ((i&1)?0xedb88320:0);
+  return i>>>0;
+});
+function crc32(bytes) {
+  let crc = 0xffffffff;
+  for (const byte of bytes) crc = (crc>>>8) ^ crcTable[(crc^byte)&255];
+  return (crc^0xffffffff)>>>0;
+}
+function zipFiles(parts) {
+  const chunks = [], directory = [];
+  let offset = 0, directorySize = 0;
+  for (const [name, content] of parts) {
+    const nameBytes = utf8.encode(name);
+    const bytes = utf8.encode(content);
+    if (offset + bytes.length > 0xffff0000) throw new Error('生成的 XLSX 太大，请分成多个 CSV 再转换。');
+    const crc = crc32(bytes);
+    const local = new DataView(new ArrayBuffer(30));
+    local.setUint32(0,0x04034b50,true);
+    local.setUint16(4,20,true);
+    local.setUint16(12,33,true);
+    local.setUint32(14,crc,true);
+    local.setUint32(18,bytes.length,true);
+    local.setUint32(22,bytes.length,true);
+    local.setUint16(26,nameBytes.length,true);
+    const record = new DataView(new ArrayBuffer(46));
+    record.setUint32(0,0x02014b50,true);
+    record.setUint16(4,20,true);
+    record.setUint16(6,20,true);
+    record.setUint16(14,33,true);
+    record.setUint32(16,crc,true);
+    record.setUint32(20,bytes.length,true);
+    record.setUint32(24,bytes.length,true);
+    record.setUint16(28,nameBytes.length,true);
+    record.setUint32(42,offset,true);
+    chunks.push(local.buffer,nameBytes,bytes);
+    directory.push(record.buffer,nameBytes);
+    offset += 30 + nameBytes.length + bytes.length;
+    directorySize += 46 + nameBytes.length;
+  }
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0,0x06054b50,true);
+  end.setUint16(8,parts.length,true);
+  end.setUint16(10,parts.length,true);
+  end.setUint32(12,directorySize,true);
+  end.setUint32(16,offset,true);
+  return new Blob([...chunks,...directory,end.buffer],{type:mimeXlsx});
+}
+
+function buildWorkbook(rows, plan) {
+  const {widths, columns, split} = plan;
+  const names = Array.from({length:columns},(_,n) => columnName(n));
+  const columnWidths = Array(columns).fill(15);
+  const strings = [];
+  const indexes = new Map();
+  const sheetRows = rows.map((row,r) => {
+    let outColumn = 0;
+    let rowLines = 1;
+    const cells = [];
+    row.forEach((text,c) => {
+      const values = split.get(r*row.length+c) || [text];
+      for (let p=0; p<widths[c]; p++) {
+        const value = values[p] ?? (r===0 ? `续列（原第 ${c+1} 列，第 ${p+1} 段）` : '');
+        if (value !== '') {
+          let n = indexes.get(value);
+          if (n === undefined) {
+            n = strings.length;
+            indexes.set(value,n);
+            strings.push(`<si><t xml:space="preserve">${xmlText(value)}</t></si>`);
+          }
+          cells.push(`<c r="${names[outColumn]}${r+1}" s="${r===0?1:2}" t="s"><v>${n}</v></c>`);
+          const lineCount = value.match(linePattern)?.length ?? 0;
+          columnWidths[outColumn] = Math.max(columnWidths[outColumn],value.length>90||lineCount ? 50 : Math.min(42,Math.ceil(value.length*1.2)+3));
+          rowLines = Math.max(rowLines,Math.min(5,Math.max(lineCount+1,Math.ceil(value.length/38))));
+        }
+        outColumn++;
+      }
+    });
+    const height = r===0 ? 37 : 8 + rowLines*13;
+    return `<row r="${r+1}" ht="${height}" customHeight="1">${cells.join('')}</row>`;
+  });
+  const sheetCols = columnWidths.map((width,n) => `<col min="${n+1}" max="${n+1}" width="${width}" customWidth="1"/>`).join('');
+  const dimension = `A1:${names.at(-1)}${rows.length}`;
+  const contentTypes = '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/></Types>';
+  const relationships = pairs => `<Relationships xmlns="${packageNS}">${pairs.map(([type,target],i) => `<Relationship Id="rId${i+1}" Type="${relNS}/${type}" Target="${target}"/>`).join('')}</Relationships>`;
+  const styles = `<styleSheet xmlns="${mainNS}">
+    <fonts count="2"><font><sz val="11"/><name val="Arial"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Arial"/></font></fonts>
+    <fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF144A4A"/><bgColor indexed="64"/></patternFill></fill></fills>
+    <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
+    <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+    <cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="49" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyNumberFormat="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs>
+    <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+  </styleSheet>`;
+  return zipFiles([
+    ['[Content_Types].xml', contentTypes],
+    ['_rels/.rels', relationships([['officeDocument','xl/workbook.xml']])],
+    ['xl/workbook.xml', `<workbook xmlns="${mainNS}" xmlns:r="${relNS}"><bookViews><workbookView activeTab="0"/></bookViews><sheets><sheet name="CSV 数据" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+    ['xl/_rels/workbook.xml.rels', relationships([['worksheet','worksheets/sheet1.xml'],['styles','styles.xml'],['sharedStrings','sharedStrings.xml']])],
+    ['xl/styles.xml', styles],
+    ['xl/sharedStrings.xml', `<sst xmlns="${mainNS}" uniqueCount="${strings.length}">${strings.join('')}</sst>`],
+    ['xl/worksheets/sheet1.xml', `<worksheet xmlns="${mainNS}"><dimension ref="${dimension}"/><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="19"/><cols>${sheetCols}</cols><sheetData>${sheetRows.join('')}</sheetData><autoFilter ref="${dimension}"/></worksheet>`]
+  ].map(([part,xml]) => [part,xmlHeader+xml]));
+}
+
+function showStatus(message, isError=false) {
+  const status = source('status');
+  status.textContent = message;
+  status.dataset.error = String(isError);
+  status.hidden = !message;
+}
+const number = n => n.toLocaleString('zh-CN');
+async function analyze(file) {
+  currentFile = file;
+  const request = ++revision;
+  currentData = null;
+  source('result').hidden = true;
+  showStatus('正在检查记录的行列结构…');
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (request !== revision) return;
+    const {text, label} = decode(bytes,source('encoding').value);
+    const delimiter = source('delimiter').value;
+    const {rows, breaks} = parseCsv(text,delimiter==='tab'?'\t':delimiter);
+    const plan = planWorkbook(rows);
+    const marker = chooseMarker(rows);
+    currentData = {rows, plan, marker, name:file.name.replace(/\.[^.]+$/,'') || '转换结果'};
+    source('name').textContent = file.name;
+    source('records').textContent = number(rows.length-1);
+    source('columns').textContent = number(rows[0].length);
+    source('breaks').textContent = number(breaks);
+    let detail = `已按 ${label} 读取，各条记录的列数一致。`;
+    if (rows[0].length===1) detail += '只识别到一列。如原文件有多列，可切换分隔符。';
+    if (plan.splitCells) detail += ` ${number(plan.splitCells)} 个超长单元格将在 XLSX 中拆到紧邻的续列。`;
+    if (plan.problem) detail += ' ' + plan.problem + ' 可下载单行 CSV。';
+    source('details').textContent = detail;
+    source('marker').textContent = `每条记录占一行。单元格内换行用 ${marker} 标记。`;
+    source('xlsx').disabled = Boolean(plan.problem);
+    source('csv').disabled = false;
+    showStatus('');
+    source('result').hidden = false;
+  } catch(error) {
+    if (request===revision) showStatus(error.message || '读取失败。',true);
+  }
+}
+
+function save(blob,name) {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = name;
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url),30000);
+}
+async function download(format) {
+  const data = currentData;
+  if (!data || (format==='xlsx' && data.plan.problem)) return;
+  const excel = format==='xlsx';
+  source('xlsx').disabled = true;
+  source('csv').disabled = true;
+  showStatus(`正在生成 ${excel?'XLSX':'单行 CSV'}…`);
+  await new Promise(resolve => setTimeout(resolve,0));
+  if (data !== currentData) return;
+  try {
+    const blob = excel ? buildWorkbook(data.rows,data.plan) : flatCsv(data.rows,data.marker);
+    save(blob,data.name+(excel?'_WPS阅读版.xlsx':'_WPS单行版.csv'));
+    showStatus(`已生成 ${excel?'XLSX':'单行 CSV'}。`);
+  } catch(error) {
+    showStatus(error.message || '转换失败。',true);
+  } finally {
+    source('xlsx').disabled = Boolean(data.plan.problem);
+    source('csv').disabled = false;
+  }
+}
+
+source('file').addEventListener('change', event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (file) analyze(file);
+});
+for (const id of ['encoding','delimiter']) source(id).addEventListener('change', () => { if (currentFile) analyze(currentFile); });
+const drop = source('drop');
+for (const eventName of ['dragenter','dragover']) drop.addEventListener(eventName,event => {
+  event.preventDefault();
+  drop.classList.add('over');
+  event.dataTransfer.dropEffect = 'copy';
+});
+drop.addEventListener('dragleave',event => { if (!drop.contains(event.relatedTarget)) drop.classList.remove('over'); });
+drop.addEventListener('drop',event => {
+  event.preventDefault();
+  drop.classList.remove('over');
+  if (event.dataTransfer.files.length===1) analyze(event.dataTransfer.files[0]);
+  else if (event.dataTransfer.files.length>1) showStatus('请一次拖入一个文件。',true);
+});
+window.addEventListener('dragover',event => { if (event.dataTransfer.types.includes('Files')) event.preventDefault(); });
+window.addEventListener('drop',event => { if (event.dataTransfer.types.includes('Files')) event.preventDefault(); });
+source('xlsx').addEventListener('click',() => download('xlsx'));
+source('csv').addEventListener('click',() => download('csv'));
+</script>
+</body>
+</html>

@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CSV 模板自动转换工具</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --surface: #ffffff;
+      --surface-muted: #f8fafc;
+      --border: #dbe4ef;
+      --text: #122033;
+      --muted: #63738a;
+      --primary: #1f6feb;
+      --primary-dark: #1557bf;
+      --success: #0f9d70;
+      --warning: #b7791f;
+      --danger: #c0392b;
+      --shadow: 0 18px 45px rgba(29, 53, 87, .10);
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(31,111,235,.09), transparent 32rem),
+        var(--bg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    .app-shell { max-width: 1280px; margin: 0 auto; padding: 36px 24px 52px; }
+    .hero { display: flex; justify-content: space-between; gap: 24px; align-items: end; margin-bottom: 24px; }
+    .eyebrow { color: var(--primary); font-size: 13px; font-weight: 700; letter-spacing: .08em; margin-bottom: 10px; }
+    h1 { margin: 0; font-size: clamp(28px, 4vw, 46px); letter-spacing: -.04em; line-height: 1.08; }
+    .hero p { max-width: 680px; margin: 14px 0 0; color: var(--muted); line-height: 1.7; }
+    .hero-note { min-width: 220px; padding: 16px 18px; border: 1px solid rgba(31,111,235,.16); border-radius: 14px; background: rgba(255,255,255,.72); color: var(--muted); font-size: 13px; line-height: 1.6; }
+    .hero-note strong { display: block; color: var(--text); margin-bottom: 4px; font-size: 14px; }
+
+    .panel { background: var(--surface); border: 1px solid rgba(219,228,239,.9); border-radius: var(--radius); box-shadow: var(--shadow); }
+    .upload-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; padding: 18px; }
+    .upload-card { padding: 20px; border: 1px solid var(--border); border-radius: 15px; background: linear-gradient(180deg, #fff, #fbfdff); }
+    .upload-card h2 { margin: 0; font-size: 18px; }
+    .upload-card p { margin: 8px 0 16px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+    .dropzone { position: relative; min-height: 154px; padding: 24px; display: grid; place-items: center; text-align: center; border: 1.5px dashed #aac0dc; border-radius: 13px; background: #f8fbff; transition: .18s ease; }
+    .dropzone:hover, .dropzone.dragging { border-color: var(--primary); background: #f0f6ff; transform: translateY(-1px); }
+    .dropzone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+    .drop-icon { width: 44px; height: 44px; display: grid; place-items: center; margin: 0 auto 10px; color: var(--primary); border-radius: 12px; background: #e8f1ff; font-size: 22px; }
+    .drop-title { font-weight: 700; }
+    .drop-hint { margin-top: 5px; color: var(--muted); font-size: 12px; }
+    .file-meta { display: none; margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: #edf8f4; color: #146c53; font-size: 13px; line-height: 1.5; }
+    .file-meta.visible { display: block; }
+    .file-meta strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; padding: 16px 20px; border-top: 1px solid var(--border); }
+    .control-group { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+    label.checkbox { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+    label.checkbox input { accent-color: var(--primary); }
+    .filename-input { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+    .filename-input input { width: 260px; max-width: 100%; padding: 9px 11px; border: 1px solid var(--border); border-radius: 9px; color: var(--text); background: #fff; }
+    .button-row { display: flex; gap: 10px; }
+    .btn { border: 0; border-radius: 10px; padding: 10px 16px; font-weight: 700; transition: .18s ease; }
+    .btn:disabled { cursor: not-allowed; opacity: .45; }
+    .btn-primary { color: #fff; background: var(--primary); box-shadow: 0 7px 16px rgba(31,111,235,.22); }
+    .btn-primary:not(:disabled):hover { background: var(--primary-dark); transform: translateY(-1px); }
+    .btn-secondary { color: var(--text); border: 1px solid var(--border); background: #fff; }
+    .btn-secondary:hover { border-color: #a9bad0; background: #f8fafc; }
+
+    .status { display: none; margin-top: 18px; padding: 13px 16px; border-radius: 12px; font-size: 13px; line-height: 1.6; }
+    .status.visible { display: block; }
+    .status.info { color: #25578c; background: #edf5ff; border: 1px solid #cde1fb; }
+    .status.success { color: #146c53; background: #edf8f4; border: 1px solid #c8ecdf; }
+    .status.error { color: #8f2e25; background: #fff2f0; border: 1px solid #f4c7c1; }
+
+    .results { margin-top: 24px; display: none; }
+    .results.visible { display: block; }
+    .results-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 22px 16px; }
+    .results-header h2 { margin: 0; font-size: 20px; }
+    .results-header p { margin: 5px 0 0; color: var(--muted); font-size: 13px; }
+    .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 0 22px 20px; }
+    .stat { padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-muted); }
+    .stat span { display: block; color: var(--muted); font-size: 12px; }
+    .stat strong { display: block; margin-top: 6px; font-size: 24px; letter-spacing: -.03em; }
+    .mapping-section { padding: 0 22px 22px; }
+    .mapping-section h3 { margin: 8px 0 10px; font-size: 15px; }
+    .mapping-table-wrap { overflow: auto; max-height: 330px; border: 1px solid var(--border); border-radius: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { padding: 10px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid #edf1f6; }
+    th { position: sticky; top: 0; z-index: 1; color: var(--muted); font-weight: 700; background: #f7faff; }
+    tr:last-child td { border-bottom: 0; }
+    .tag { display: inline-flex; padding: 3px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .tag.match { color: #146c53; background: #e7f7f0; }
+    .tag.missing { color: #8f5f16; background: #fff5dd; }
+    .tag.ignored { color: #64748b; background: #eef2f7; }
+    .preview-section { padding: 0 22px 22px; }
+    .preview-section h3 { margin: 8px 0 10px; font-size: 15px; }
+    .preview-wrap { overflow: auto; max-height: 360px; border: 1px solid var(--border); border-radius: 12px; }
+    .preview-table { min-width: 100%; width: max-content; }
+    .preview-table td, .preview-table th { max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .footer { margin-top: 18px; color: var(--muted); text-align: center; font-size: 12px; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
+    @media (max-width: 820px) {
+      .app-shell { padding: 24px 14px 36px; }
+      .hero { display: block; }
+      .hero-note { margin-top: 18px; }
+      .upload-grid { grid-template-columns: 1fr; }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .controls { align-items: stretch; }
+      .control-group, .filename-input { width: 100%; }
+      .filename-input input { flex: 1; width: auto; }
+      .button-row { width: 100%; }
+      .button-row .btn { flex: 1; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app-shell">
+    <section class="hero">
+      <div>
+        <div class="eyebrow">FILE TRANSFORMATION WORKSPACE</div>
+        <h1>CSV 模板自动转换工具</h1>
+        <p>上传原始数据文件和目标模板，工具会根据字段名自动匹配，按模板顺序生成新的 CSV 文件。支持带逗号、换行和引号的长文本字段。</p>
+      </div>
+      <div class="hero-note"><strong>默认匹配方式</strong>优先比较表头中竖线前的字段标识，例如 <code>Basic_age|年龄</code> 会匹配到同名字段。</div>
+    </section>
+
+    <section class="panel">
+      <div class="upload-grid">
+        <article class="upload-card">
+          <h2>转换前文件</h2>
+          <p>选择包含实际数据的 CSV 文件。第一行应为字段名，后续每行是一条记录。</p>
+          <div class="dropzone" data-role="source-drop">
+            <input id="source-file" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" />
+            <div>
+              <div class="drop-icon">↑</div>
+              <div class="drop-title">拖拽文件到这里，或点击选择</div>
+              <div class="drop-hint">支持 CSV、TSV、TXT</div>
+            </div>
+          </div>
+          <div id="source-meta" class="file-meta"></div>
+        </article>
+
+        <article class="upload-card">
+          <h2>目标模板文件</h2>
+          <p>选择希望生成的模板 CSV。工具会使用模板第一行作为最终表头和字段顺序。</p>
+          <div class="dropzone" data-role="template-drop">
+            <input id="template-file" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values" />
+            <div>
+              <div class="drop-icon">▤</div>
+              <div class="drop-title">拖拽文件到这里，或点击选择</div>
+              <div class="drop-hint">支持 CSV、TSV、TXT</div>
+            </div>
+          </div>
+          <div id="template-meta" class="file-meta"></div>
+        </article>
+      </div>
+
+      <div class="controls">
+        <div class="control-group">
+          <label class="checkbox"><input id="keep-template-rows" type="checkbox" /> 保留模板中已有的数据行</label>
+          <label class="filename-input">输出文件名 <input id="output-name" type="text" value="转换结果.csv" /></label>
+        </div>
+        <div class="button-row">
+          <button id="reset-btn" class="btn btn-secondary" type="button">清空</button>
+          <button id="convert-btn" class="btn btn-primary" type="button" disabled>开始转换并下载</button>
+        </div>
+      </div>
+    </section>
+
+    <div id="status" class="status" role="status"></div>
+
+    <section id="results" class="panel results" aria-live="polite">
+      <div class="results-header">
+        <div>
+          <h2>字段匹配结果</h2>
+          <p id="result-summary">等待转换</p>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="stat"><span>原始数据记录</span><strong id="stat-source-rows">0</strong></div>
+        <div class="stat"><span>模板字段</span><strong id="stat-template-cols">0</strong></div>
+        <div class="stat"><span>成功匹配字段</span><strong id="stat-matched-cols">0</strong></div>
+        <div class="stat"><span>模板新增空字段</span><strong id="stat-missing-cols">0</strong></div>
+      </div>
+      <div class="mapping-section">
+        <h3>模板字段与原始字段</h3>
+        <div class="mapping-table-wrap">
+          <table>
+            <thead><tr><th>模板字段</th><th>原始字段</th><th>状态</th></tr></thead>
+            <tbody id="mapping-body"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="preview-section">
+        <h3>转换结果预览</h3>
+        <div class="preview-wrap">
+          <table class="preview-table">
+            <thead id="preview-head"></thead>
+            <tbody id="preview-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <div class="footer">所有处理均在当前浏览器中完成，文件不会自动上传到服务器。</div>
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const state = {
+        source: null,
+        template: null,
+        delimiter: ',',
+        mapping: null,
+        outputRows: null,
+      };
+
+      const $ = (id) => document.getElementById(id);
+      const sourceInput = $('source-file');
+      const templateInput = $('template-file');
+      const convertBtn = $('convert-btn');
+      const statusBox = $('status');
+      const results = $('results');
+
+      function showStatus(message, type = 'info') {
+        statusBox.textContent = message;
+        statusBox.className = `status visible ${type}`;
+      }
+
+      function clearStatus() {
+        statusBox.textContent = '';
+        statusBox.className = 'status';
+      }
+
+      function stripBom(text) {
+        return text.replace(/^\uFEFF/, '');
+      }
+
+      function detectDelimiter(text) {
+        const firstLine = text.split(/\r?\n/, 1)[0] || '';
+        const candidates = [',', '\t', ';'];
+        return candidates.sort((a, b) => countUnquoted(firstLine, b) - countUnquoted(firstLine, a))[0];
+      }
+
+      function countUnquoted(line, delimiter) {
+        let quoted = false;
+        let count = 0;
+        for (let i = 0; i < line.length; i += 1) {
+          if (line[i] === '"' && line[i + 1] === '"') { i += 1; continue; }
+          if (line[i] === '"') quoted = !quoted;
+          else if (!quoted && line[i] === delimiter) count += 1;
+        }
+        return count;
+      }
+
+      function parseDelimited(text, delimiter) {
+        const rows = [];
+        let row = [];
+        let cell = '';
+        let quoted = false;
+        const input = stripBom(text);
+
+        for (let i = 0; i < input.length; i += 1) {
+          const char = input[i];
+          if (quoted) {
+            if (char === '"') {
+              if (input[i + 1] === '"') { cell += '"'; i += 1; }
+              else quoted = false;
+            } else {
+              cell += char;
+            }
+          } else if (char === '"' && cell.length === 0) {
+            quoted = true;
+          } else if (char === delimiter) {
+            row.push(cell);
+            cell = '';
+          } else if (char === '\n') {
+            row.push(cell.replace(/\r$/, ''));
+            if (row.some((value) => value !== '')) rows.push(row);
+            row = [];
+            cell = '';
+          } else {
+            cell += char;
+          }
+        }
+        if (quoted) throw new Error('文件中存在未闭合的引号，请检查 CSV 格式。');
+        if (cell.length > 0 || row.length > 0) {
+          row.push(cell.replace(/\r$/, ''));
+          if (row.some((value) => value !== '')) rows.push(row);
+        }
+        return rows;
+      }
+
+      function normalizeHeader(value) {
+        return String(value || '').replace(/^\uFEFF/, '').trim();
+      }
+
+      function fieldKey(header) {
+        return normalizeHeader(header).split('|', 1)[0].trim();
+      }
+
+      function buildHeaderIndex(headers) {
+        const index = new Map();
+        headers.forEach((header, position) => {
+          const key = fieldKey(header);
+          if (key && !index.has(key)) index.set(key, { header, position });
+        });
+        return index;
+      }
+
+      function parseFile(file) {
+        return file.text().then((text) => {
+          const delimiter = detectDelimiter(stripBom(text));
+          const rows = parseDelimited(text, delimiter);
+          if (!rows.length || !rows[0].length) throw new Error(`${file.name} 没有可识别的表头。`);
+          const headers = rows[0].map(normalizeHeader);
+          const dataRows = rows.slice(1).map((row) => {
+            const result = Array(headers.length).fill('');
+            row.forEach((value, index) => { if (index < result.length) result[index] = value; });
+            return result;
+          });
+          return { file, delimiter, headers, rows: dataRows };
+        });
+      }
+
+      function setFileMeta(elementId, parsed) {
+        const meta = $(elementId);
+        meta.innerHTML = `<strong>${escapeHtml(parsed.file.name)}</strong>${parsed.rows.length} 条数据 · ${parsed.headers.length} 个字段`;
+        meta.classList.add('visible');
+      }
+
+      function escapeHtml(value) {
+        return String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+      }
+
+      async function handleFile(file, type) {
+        if (!file) return;
+        try {
+          const parsed = await parseFile(file);
+          state[type] = parsed;
+          setFileMeta(type === 'source' ? 'source-meta' : 'template-meta', parsed);
+          clearStatus();
+          results.classList.remove('visible');
+          convertBtn.disabled = !(state.source && state.template);
+        } catch (error) {
+          showStatus(error.message || '文件读取失败。', 'error');
+        }
+      }
+
+      function setupDropzone(dropzone, input, type) {
+        ['dragenter', 'dragover'].forEach((eventName) => dropzone.addEventListener(eventName, (event) => {
+          event.preventDefault();
+          dropzone.classList.add('dragging');
+        }));
+        ['dragleave', 'drop'].forEach((eventName) => dropzone.addEventListener(eventName, (event) => {
+          event.preventDefault();
+          dropzone.classList.remove('dragging');
+        }));
+        dropzone.addEventListener('drop', (event) => handleFile(event.dataTransfer.files[0], type));
+        input.addEventListener('change', () => handleFile(input.files[0], type));
+      }
+
+      function buildMapping() {
+        const sourceIndex = buildHeaderIndex(state.source.headers);
+        const templateIndex = buildHeaderIndex(state.template.headers);
+        const templateFields = state.template.headers.map((header, position) => {
+          const key = fieldKey(header);
+          const sourceField = sourceIndex.get(key);
+          return { header, key, position, sourceField };
+        });
+        const sourceUsed = new Set(templateFields.filter((field) => field.sourceField).map((field) => field.sourceField.position));
+        const unmatchedSource = state.source.headers.map((header, position) => ({ header, position })).filter((field) => !sourceUsed.has(field.position));
+        return { sourceIndex, templateIndex, templateFields, unmatchedSource };
+      }
+
+      function createOutputRows(mapping) {
+        const output = [state.template.headers.slice()];
+        if ($('keep-template-rows').checked) {
+          state.template.rows.forEach((row) => output.push(row.slice(0, state.template.headers.length)));
+        }
+        state.source.rows.forEach((sourceRow) => {
+          output.push(mapping.templateFields.map((field) => field.sourceField ? sourceRow[field.sourceField.position] || '' : ''));
+        });
+        return output;
+      }
+
+      function renderMapping(mapping) {
+        const body = $('mapping-body');
+        body.innerHTML = mapping.templateFields.map((field) => {
+          const sourceName = field.sourceField ? field.sourceField.header : '—';
+          const tag = field.sourceField ? '<span class="tag match">已匹配</span>' : '<span class="tag missing">留空</span>';
+          return `<tr><td>${escapeHtml(field.header)}</td><td>${escapeHtml(sourceName)}</td><td>${tag}</td></tr>`;
+        }).join('');
+
+        mapping.unmatchedSource.forEach((field) => {
+          body.insertAdjacentHTML('beforeend', `<tr><td>—</td><td>${escapeHtml(field.header)}</td><td><span class="tag ignored">未进入模板</span></td></tr>`);
+        });
+      }
+
+      function renderPreview(outputRows) {
+        const headers = outputRows[0] || [];
+        const previewRows = outputRows.slice(1, 6);
+        $('preview-head').innerHTML = `<tr>${headers.map((header) => `<th title="${escapeHtml(header)}">${escapeHtml(header)}</th>`).join('')}</tr>`;
+        $('preview-body').innerHTML = previewRows.length
+          ? previewRows.map((row) => `<tr>${headers.map((_, index) => `<td title="${escapeHtml(row[index] || '')}">${escapeHtml(row[index] || '')}</td>`).join('')}</tr>`).join('')
+          : `<tr><td colspan="${Math.max(headers.length, 1)}">没有可预览的数据行</td></tr>`;
+      }
+
+      function renderResults(mapping, outputRows) {
+        const matched = mapping.templateFields.filter((field) => field.sourceField).length;
+        const missing = mapping.templateFields.length - matched;
+        $('stat-source-rows').textContent = state.source.rows.length.toLocaleString('zh-CN');
+        $('stat-template-cols').textContent = state.template.headers.length.toLocaleString('zh-CN');
+        $('stat-matched-cols').textContent = matched.toLocaleString('zh-CN');
+        $('stat-missing-cols').textContent = missing.toLocaleString('zh-CN');
+        $('result-summary').textContent = `已生成 ${Math.max(outputRows.length - 1, 0).toLocaleString('zh-CN')} 条结果记录，模板中 ${missing} 个字段没有对应的原始字段。`;
+        renderMapping(mapping);
+        renderPreview(outputRows);
+        results.classList.add('visible');
+      }
+
+      function escapeCsv(value, delimiter) {
+        const text = String(value ?? '');
+        if (text.includes('"') || text.includes('\n') || text.includes('\r') || text.includes(delimiter)) {
+          return `"${text.replace(/"/g, '""')}"`;
+        }
+        return text;
+      }
+
+      function rowsToCsv(rows) {
+        return rows.map((row) => row.map((value) => escapeCsv(value, ',')).join(',')).join('\r\n') + '\r\n';
+      }
+
+      function ensureCsvExtension(name) {
+        const clean = String(name || '').trim() || '转换结果.csv';
+        return /\.csv$/i.test(clean) ? clean : `${clean}.csv`;
+      }
+
+      function downloadRows(rows) {
+        const blob = new Blob([`\uFEFF${rowsToCsv(rows)}`], { type: 'text/csv;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = ensureCsvExtension($('output-name').value);
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      convertBtn.addEventListener('click', () => {
+        if (!state.source || !state.template) return;
+        try {
+          showStatus('正在按模板字段生成结果，请稍候。', 'info');
+          const mapping = buildMapping();
+          const outputRows = createOutputRows(mapping);
+          state.mapping = mapping;
+          state.outputRows = outputRows;
+          renderResults(mapping, outputRows);
+          downloadRows(outputRows);
+          showStatus(`转换完成，已下载 ${ensureCsvExtension($('output-name').value)}。`, 'success');
+        } catch (error) {
+          showStatus(error.message || '转换失败。', 'error');
+        }
+      });
+
+      $('reset-btn').addEventListener('click', () => {
+        state.source = null;
+        state.template = null;
+        state.mapping = null;
+        state.outputRows = null;
+        sourceInput.value = '';
+        templateInput.value = '';
+        $('source-meta').classList.remove('visible');
+        $('template-meta').classList.remove('visible');
+        $('keep-template-rows').checked = false;
+        $('output-name').value = '转换结果.csv';
+        convertBtn.disabled = true;
+        results.classList.remove('visible');
+        clearStatus();
+      });
+
+      setupDropzone(document.querySelector('[data-role="source-drop"]'), sourceInput, 'source');
+      setupDropzone(document.querySelector('[data-role="template-drop"]'), templateInput, 'template');
+    })();
+  </script>
+</body>
+</html>

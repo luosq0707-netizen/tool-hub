@@ -1,0 +1,688 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="一个轻量、好用的 Markdown 与 HTML 格式转换器" />
+  <title>Markdown Studio · 格式转换器</title>
+  <style>
+    :root {
+      --bg: #f3f5fb;
+      --surface: rgba(255, 255, 255, 0.86);
+      --surface-strong: #ffffff;
+      --surface-soft: #f7f8fc;
+      --text: #182132;
+      --muted: #7d8798;
+      --muted-strong: #657188;
+      --line: #e4e8f0;
+      --line-strong: #d8deea;
+      --primary: #5866f2;
+      --primary-dark: #4653d5;
+      --primary-soft: #eef0ff;
+      --green: #22a06b;
+      --shadow: 0 20px 50px rgba(35, 46, 86, 0.08);
+      --shadow-soft: 0 8px 24px rgba(35, 46, 86, 0.06);
+      --radius-xl: 26px;
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --mono: "SFMono-Regular", "SF Mono", "Cascadia Code", "Roboto Mono", Consolas, monospace;
+      --sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    }
+
+    [data-theme="dark"] {
+      --bg: #111522;
+      --surface: rgba(27, 33, 50, 0.9);
+      --surface-strong: #1d2435;
+      --surface-soft: #181f30;
+      --text: #edf1ff;
+      --muted: #8e99b3;
+      --muted-strong: #b8c0d4;
+      --line: #313a50;
+      --line-strong: #3b4660;
+      --primary: #8a94ff;
+      --primary-dark: #a6adff;
+      --primary-soft: rgba(113, 125, 255, 0.16);
+      --green: #55c797;
+      --shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+      --shadow-soft: 0 8px 24px rgba(0, 0, 0, 0.2);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { min-height: 100%; }
+
+    body {
+      margin: 0;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 8% -4%, rgba(121, 130, 246, 0.16), transparent 28%),
+        radial-gradient(circle at 96% 10%, rgba(86, 207, 164, 0.12), transparent 24%),
+        var(--bg);
+      font-family: var(--sans);
+      transition: color .25s ease, background .25s ease;
+    }
+
+    button, select, textarea, input { font: inherit; }
+    button { border: 0; cursor: pointer; }
+    button:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid rgba(88, 102, 242, .24); outline-offset: 2px; }
+
+    .app-shell { width: min(1440px, calc(100% - 48px)); margin: 0 auto; padding: 28px 0 38px; }
+
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-bottom: 28px; }
+    .brand { display: flex; align-items: center; gap: 13px; }
+    .brand-mark { width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, #737dff, #4b58dd); box-shadow: 0 10px 22px rgba(83, 94, 226, .28); font-weight: 800; font-size: 22px; letter-spacing: -2px; }
+    .brand-copy { display: grid; gap: 2px; }
+    .brand-copy strong { font-size: 16px; letter-spacing: -.02em; }
+    .brand-copy span { font-size: 12px; color: var(--muted); }
+    .top-actions { display: flex; align-items: center; gap: 9px; }
+
+    .icon-btn, .ghost-btn, .primary-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 11px; color: var(--muted-strong); background: var(--surface-strong); border: 1px solid var(--line); transition: .2s ease; }
+    .icon-btn { width: 40px; padding: 0; }
+    .icon-btn:hover, .ghost-btn:hover { color: var(--text); border-color: var(--line-strong); transform: translateY(-1px); box-shadow: var(--shadow-soft); }
+    .primary-btn { color: #fff; background: var(--primary); border-color: var(--primary); font-weight: 700; }
+    .primary-btn:hover { background: var(--primary-dark); transform: translateY(-1px); box-shadow: 0 10px 20px rgba(88, 102, 242, .22); }
+    .btn-label { font-size: 13px; }
+    .icon { width: 16px; height: 16px; stroke: currentColor; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+
+    .hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 30px; margin-bottom: 22px; }
+    .eyebrow { margin: 0 0 9px; color: var(--primary); font-weight: 800; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(29px, 4vw, 44px); line-height: 1.07; letter-spacing: -.055em; }
+    .hero-copy p { max-width: 560px; margin: 13px 0 0; color: var(--muted-strong); font-size: 15px; line-height: 1.7; }
+    .hero-note { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 12px; white-space: nowrap; padding-bottom: 4px; }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 5px rgba(34, 160, 107, .11); }
+
+    .workspace { overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-xl); background: var(--surface); box-shadow: var(--shadow); backdrop-filter: blur(16px); }
+    .toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+    .toolbar-left, .toolbar-right { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+    .select-wrap { display: flex; align-items: center; gap: 9px; height: 40px; padding: 0 11px 0 13px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface-strong); }
+    .select-wrap label { color: var(--muted); font-size: 12px; }
+    select { min-width: 150px; border: 0; outline: none; color: var(--text); background: transparent; font-size: 13px; font-weight: 700; cursor: pointer; }
+    .divider { width: 1px; height: 24px; background: var(--line); margin: 0 3px; }
+
+    .workbench { --left-pane-width: 50%; display: grid; grid-template-columns: minmax(0, var(--left-pane-width)) 10px minmax(0, 1fr); min-height: 640px; }
+    .pane { min-width: 0; display: flex; flex-direction: column; }
+    .output-pane { border-left: 1px solid var(--line); }
+    .resizer { position: relative; z-index: 2; border-right: 1px solid var(--line); border-left: 1px solid var(--line); background: var(--surface-soft); cursor: col-resize; touch-action: none; }
+    .resizer::before { content: ""; position: absolute; top: 50%; left: 50%; width: 3px; height: 42px; border-radius: 4px; background: repeating-linear-gradient(to bottom, var(--muted) 0 3px, transparent 3px 8px); opacity: .62; transform: translate(-50%, -50%); }
+    .resizer:hover, .resizer:focus-visible { background: var(--primary-soft); }
+    .pane-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; height: 56px; padding: 0 20px; border-bottom: 1px solid var(--line); }
+    .pane-title { display: flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 800; }
+    .pane-title .mini-icon { width: 25px; height: 25px; display: grid; place-items: center; border-radius: 8px; color: var(--primary); background: var(--primary-soft); }
+    .pane-meta { color: var(--muted); font-size: 11px; }
+    .editor-area { display: grid; grid-template-columns: 42px minmax(0, 1fr); flex: 1; min-height: 0; background: var(--surface-soft); }
+    .line-numbers { overflow: hidden; padding: 21px 0; color: var(--muted); text-align: right; font: 13px/1.78 var(--mono); user-select: none; }
+    .line-numbers span { display: block; padding-right: 13px; }
+    #source { width: 100%; height: 100%; min-height: 560px; resize: none; border: 0; padding: 19px 23px 24px 12px; color: var(--text); background: transparent; font: 13px/1.78 var(--mono); tab-size: 2; outline: none; }
+    #source::placeholder { color: var(--muted); opacity: .75; }
+    .preview-wrap { flex: 1; min-height: 0; padding: 26px 30px 34px; overflow: auto; background: var(--surface-strong); }
+    .preview { max-width: 760px; margin: 0 auto; color: var(--text); line-height: 1.8; font-size: 15px; }
+    .preview.empty { display: grid; place-items: center; min-height: 500px; color: var(--muted); text-align: center; }
+    .empty-state { display: grid; place-items: center; gap: 10px; max-width: 260px; }
+    .empty-state .empty-icon { width: 52px; height: 52px; display: grid; place-items: center; border-radius: 16px; color: var(--primary); background: var(--primary-soft); }
+    .empty-state p { margin: 0; font-size: 13px; line-height: 1.7; }
+    .preview h1, .preview h2, .preview h3, .preview h4, .preview h5, .preview h6 { margin: 1.25em 0 .55em; line-height: 1.25; letter-spacing: -.03em; }
+    .preview h1 { font-size: 32px; }
+    .preview h2 { font-size: 26px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+    .preview h3 { font-size: 21px; }
+    .preview h4 { font-size: 18px; }
+    .preview p { margin: .8em 0; }
+    .preview a { color: var(--primary); text-decoration: none; border-bottom: 1px solid rgba(88, 102, 242, .3); }
+    .preview a:hover { border-bottom-color: var(--primary); }
+    .preview blockquote { margin: 1.1em 0; padding: 10px 16px; border-left: 3px solid var(--primary); color: var(--muted-strong); background: var(--surface-soft); border-radius: 0 10px 10px 0; }
+    .preview ul, .preview ol { padding-left: 1.5em; }
+    .preview li { margin: .32em 0; }
+    .preview li.task-item { list-style: none; margin-left: -1.1em; }
+    .preview input[type="checkbox"] { margin-right: 8px; accent-color: var(--primary); }
+    .preview code { padding: .16em .4em; border-radius: 6px; color: #bc3d77; background: rgba(191, 61, 119, .09); font: .88em var(--mono); }
+    [data-theme="dark"] .preview code { color: #ff8abb; background: rgba(255, 138, 187, .11); }
+    .preview pre { overflow: auto; margin: 1.15em 0; padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; background: #202638; color: #f2f5ff; line-height: 1.65; }
+    .preview pre code { padding: 0; color: inherit; background: transparent; }
+    .preview hr { height: 1px; margin: 2em 0; border: 0; background: var(--line); }
+    .preview img { max-width: 100%; border-radius: 12px; }
+    .preview table { width: 100%; margin: 1.15em 0; border-collapse: collapse; font-size: .94em; }
+    .preview th, .preview td { padding: 9px 11px; border: 1px solid var(--line); text-align: left; }
+    .preview th { background: var(--surface-soft); font-weight: 800; }
+    .markdown-output { max-width: 760px; margin: 0 auto; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); font: 13px/1.8 var(--mono); }
+
+    .footer-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 13px 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; }
+    .stats { display: flex; align-items: center; gap: 14px; }
+    .stats strong { color: var(--muted-strong); font-weight: 700; }
+    .autosave { display: flex; align-items: center; gap: 7px; }
+    .autosave .status-dot { width: 6px; height: 6px; box-shadow: none; }
+
+    .toast { position: fixed; right: 24px; bottom: 24px; z-index: 10; padding: 12px 16px; border: 1px solid var(--line); border-radius: 12px; color: var(--text); background: var(--surface-strong); box-shadow: var(--shadow); font-size: 13px; opacity: 0; transform: translateY(10px); pointer-events: none; transition: .22s ease; }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .file-input { display: none; }
+
+    @media (max-width: 940px) {
+      .app-shell { width: min(100% - 28px, 760px); padding-top: 18px; }
+      .hero { align-items: flex-start; flex-direction: column; gap: 16px; }
+      .workbench { grid-template-columns: 1fr; }
+      .resizer { display: none; }
+      .output-pane { border-top: 1px solid var(--line); border-left: 0; }
+      .editor-area { min-height: 420px; }
+      #source { min-height: 380px; }
+      .preview-wrap { min-height: 460px; }
+    }
+    @media (max-width: 600px) {
+      .app-shell { width: min(100% - 20px, 760px); }
+      .topbar { margin-bottom: 20px; }
+      .top-actions .btn-label { display: none; }
+      .icon-btn, .ghost-btn { height: 38px; }
+      .hero-copy p { font-size: 14px; }
+      .toolbar { align-items: stretch; }
+      .toolbar-left, .toolbar-right { width: 100%; }
+      .toolbar-right { justify-content: flex-end; }
+      .select-wrap { flex: 1; }
+      select { min-width: 0; width: 100%; }
+      .pane-head { padding: 0 14px; }
+      .preview-wrap { padding: 22px 18px 28px; }
+      .footer-bar { padding: 12px 14px; }
+    }
+  </style>
+</head>
+<body data-theme="light">
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">M↓</div>
+        <div class="brand-copy">
+          <strong>Markdown Studio</strong>
+          <span>让格式转换保持清晰、快速、可控</span>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button class="icon-btn" id="themeToggle" type="button" aria-label="切换主题" title="切换主题">
+          <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path></svg>
+        </button>
+        <button class="ghost-btn" id="importBtn" type="button">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M12 3v12m0 0 4-4m-4 4-4-4"></path><path d="M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"></path></svg>
+          <span class="btn-label">导入文件</span>
+        </button>
+        <input id="fileInput" class="file-input" type="file" accept=".md,.markdown,.html,.htm,.txt" />
+      </div>
+    </header>
+
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">FORMAT CONVERTER</p>
+        <h1>Markdown，<br />转换更简单。</h1>
+        <p>在左侧编辑内容，右侧即时查看结果。支持 Markdown 与 HTML 双向转换，文件完全在浏览器本地处理。</p>
+      </div>
+      <div class="hero-note"><span class="status-dot"></span>本地运行 · 数据不会上传</div>
+    </section>
+
+    <main class="workspace">
+      <div class="toolbar">
+        <div class="toolbar-left">
+          <div class="select-wrap">
+            <label for="modeSelect">转换方向</label>
+            <select id="modeSelect">
+              <option value="md-html">Markdown → HTML</option>
+              <option value="html-md">HTML → Markdown</option>
+              <option value="md-text">Markdown → 纯文本</option>
+            </select>
+          </div>
+          <button class="icon-btn" id="swapBtn" type="button" aria-label="交换转换方向" title="交换转换方向">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M7 7h11l-3-3"></path><path d="M17 17H6l3 3"></path><path d="M18 7v5"></path><path d="M6 17v-5"></path></svg>
+          </button>
+          <div class="divider"></div>
+          <button class="ghost-btn" id="sampleBtn" type="button">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"></path><path d="M4 5.5v16"></path></svg>
+            <span class="btn-label">加载示例</span>
+          </button>
+        </div>
+        <div class="toolbar-right">
+          <button class="ghost-btn" id="saveSourceBtn" type="button" title="将左侧原文保存为文件（⌘/Ctrl + S）">保存原文</button>
+          <button class="ghost-btn" id="clearBtn" type="button">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6"></path><path d="m6 7 1 13h10l1-13M9 7V4h6v3"></path></svg>
+            <span class="btn-label">清空</span>
+          </button>
+          <button class="primary-btn" id="copyBtn" type="button">
+            <svg class="icon" viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="12" rx="2"></rect><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2"></path></svg>
+            <span class="btn-label">复制结果</span>
+          </button>
+          <button class="primary-btn" id="downloadBtn" type="button">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M12 3v12m0 0 4-4m-4 4-4-4"></path><path d="M5 21h14"></path></svg>
+            <span class="btn-label">导出结果</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="workbench">
+        <section class="pane" aria-label="输入内容">
+          <div class="pane-head">
+            <div class="pane-title"><span class="mini-icon"><svg class="icon" viewBox="0 0 24 24"><path d="M4 5h16v14H4z"></path><path d="M8 9h8M8 13h5"></path></svg></span><span id="inputTitle">输入 Markdown</span></div>
+            <span class="pane-meta" id="inputMeta">可直接粘贴或导入文件</span>
+          </div>
+          <div class="editor-area">
+            <div class="line-numbers" id="lineNumbers" aria-hidden="true"><span>1</span></div>
+            <textarea id="source" spellcheck="false" aria-label="输入内容"></textarea>
+          </div>
+        </section>
+        <div class="resizer" id="resizer" role="separator" aria-label="调节左右面板宽度" aria-orientation="vertical" aria-valuemin="25" aria-valuemax="75" aria-valuenow="50" tabindex="0"></div>
+        <section class="pane output-pane" aria-label="转换结果">
+          <div class="pane-head">
+            <div class="pane-title"><span class="mini-icon"><svg class="icon" viewBox="0 0 24 24"><path d="M4 5h16v14H4z"></path><path d="M8 9h8M8 13h8M8 17h4"></path></svg></span><span id="outputTitle">HTML 预览</span></div>
+            <span class="pane-meta" id="outputMeta">实时更新</span>
+          </div>
+          <div class="preview-wrap" id="previewWrap">
+            <article class="preview" id="preview"></article>
+          </div>
+        </section>
+      </div>
+
+      <div class="footer-bar">
+        <div class="stats"><span><strong id="charCount">0</strong> 字符</span><span><strong id="wordCount">0</strong> 词</span><span><strong id="lineCount">1</strong> 行</span></div>
+        <div class="autosave"><span class="status-dot"></span><span id="saveState">已自动保存到本地</span></div>
+      </div>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const sampleMarkdown = `# 欢迎使用 Markdown Studio
+
+这是一个轻量的 Markdown 格式转换器。你可以在这里写下内容，右侧会即时生成结果。
+
+## 支持的语法
+
+- **粗体**、*斜体* 与 ~~删除线~~
+- [链接](https://example.com)
+- 行内代码：\`const answer = 42\`
+- 任务列表：
+  - [x] 写下 Markdown
+  - [ ] 复制或下载结果
+
+> 内容只在当前浏览器中处理，不会上传到服务器。
+
+\`\`\`js
+function greet(name) {
+  return \`你好，\${name}！\`;
+}
+\`\`\`
+
+| 格式 | 用途 |
+| --- | --- |
+| Markdown | 结构化写作 |
+| HTML | 网页发布 |`;
+
+    const source = document.getElementById('source');
+    const preview = document.getElementById('preview');
+    const lineNumbers = document.getElementById('lineNumbers');
+    const modeSelect = document.getElementById('modeSelect');
+    const inputTitle = document.getElementById('inputTitle');
+    const outputTitle = document.getElementById('outputTitle');
+    const inputMeta = document.getElementById('inputMeta');
+    const outputMeta = document.getElementById('outputMeta');
+    const charCount = document.getElementById('charCount');
+    const wordCount = document.getElementById('wordCount');
+    const lineCount = document.getElementById('lineCount');
+    const saveState = document.getElementById('saveState');
+    const toast = document.getElementById('toast');
+    const themeToggle = document.getElementById('themeToggle');
+    const fileInput = document.getElementById('fileInput');
+    const workbench = document.querySelector('.workbench');
+    const resizer = document.getElementById('resizer');
+
+    let currentResult = '';
+    let toastTimer;
+    let resizing = false;
+
+    function setPaneWidth(clientX) {
+      if (window.matchMedia('(max-width: 940px)').matches) return;
+      const bounds = workbench.getBoundingClientRect();
+      const minWidth = 300;
+      const maxWidth = bounds.width - minWidth - 10;
+      const nextWidth = Math.min(Math.max(clientX - bounds.left, minWidth), maxWidth);
+      const percentage = Math.round((nextWidth / bounds.width) * 100);
+      workbench.style.setProperty('--left-pane-width', `${nextWidth}px`);
+      resizer.setAttribute('aria-valuenow', String(percentage));
+    }
+
+    resizer.addEventListener('pointerdown', event => {
+      if (window.matchMedia('(max-width: 940px)').matches) return;
+      resizing = true;
+      resizer.setPointerCapture(event.pointerId);
+      document.body.style.cursor = 'col-resize';
+      document.body.style.userSelect = 'none';
+      event.preventDefault();
+    });
+    resizer.addEventListener('pointermove', event => { if (resizing) setPaneWidth(event.clientX); });
+    const stopResizing = () => { resizing = false; document.body.style.cursor = ''; document.body.style.userSelect = ''; };
+    resizer.addEventListener('pointerup', stopResizing);
+    resizer.addEventListener('pointercancel', stopResizing);
+    resizer.addEventListener('keydown', event => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      const bounds = workbench.getBoundingClientRect();
+      const current = workbench.querySelector('.pane').getBoundingClientRect().width;
+      setPaneWidth(bounds.left + current + (event.key === 'ArrowRight' ? 24 : -24));
+      event.preventDefault();
+    });
+
+    function escapeHtml(value) {
+      return value.replace(/[&<>'"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[ch]));
+    }
+
+    function safeUrl(value) {
+      const trimmed = value.trim();
+      if (/^(https?:|mailto:|tel:|#|\/|\.\/)/i.test(trimmed)) return trimmed;
+      return '#';
+    }
+
+    function inlineMarkdown(raw) {
+      let text = escapeHtml(raw);
+      const stash = [];
+      const hold = (value) => { const token = `\u0000${stash.length}\u0000`; stash.push(value); return token; };
+      text = text.replace(/`([^`]+)`/g, (_, code) => hold(`<code>${code}</code>`));
+      text = text.replace(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+["']([^"']*)["'])?\)/g, (_, alt, url, title) => hold(`<img src="${escapeHtml(safeUrl(url))}" alt="${alt}"${title ? ` title="${escapeHtml(title)}"` : ''}>`));
+      text = text.replace(/\[([^\]]+)\]\(([^)\s]+)(?:\s+["']([^"']*)["'])?\)/g, (_, label, url, title) => hold(`<a href="${escapeHtml(safeUrl(url))}" target="_blank" rel="noreferrer"${title ? ` title="${escapeHtml(title)}"` : ''}>${label}</a>`));
+      text = text.replace(/&lt;(https?:\/\/[^&]+)&gt;/gi, (_, url) => hold(`<a href="${escapeHtml(safeUrl(url))}" target="_blank" rel="noreferrer">${url}</a>`));
+      text = text.replace(/\*\*(.+?)\*\*|__(.+?)__/g, (_, a, b) => `<strong>${a || b}</strong>`);
+      text = text.replace(/~~(.+?)~~/g, '<del>$1</del>');
+      text = text.replace(/(^|[\s(])\*([^*\n]+)\*(?=$|[\s).,!?:;])/g, '$1<em>$2</em>');
+      text = text.replace(/(^|[\s(])_([^_\n]+)_(?=$|[\s).,!?:;])/g, '$1<em>$2</em>');
+      text = text.replace(/ {2}\n/g, '<br>');
+      text = text.replace(/\n/g, ' ');
+      text = text.replace(/\u0000(\d+)\u0000/g, (_, index) => stash[Number(index)]);
+      return text;
+    }
+
+    function parseTable(lines, start) {
+      if (start + 1 >= lines.length) return null;
+      const header = lines[start].trim();
+      const divider = lines[start + 1].trim();
+      if (!header.includes('|') || !/^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?$/.test(divider)) return null;
+      const split = line => line.replace(/^\||\|$/g, '').split('|').map(cell => cell.trim());
+      const heads = split(header);
+      const aligns = split(divider).map(cell => cell.startsWith(':') && cell.endsWith(':') ? 'center' : cell.endsWith(':') ? 'right' : cell.startsWith(':') ? 'left' : '');
+      let html = '<table><thead><tr>';
+      heads.forEach((cell, i) => { html += `<th${aligns[i] ? ` style="text-align:${aligns[i]}"` : ''}>${inlineMarkdown(cell)}</th>`; });
+      html += '</tr></thead><tbody>';
+      let cursor = start + 2;
+      while (cursor < lines.length && lines[cursor].trim() && lines[cursor].includes('|')) {
+        const cells = split(lines[cursor]);
+        html += '<tr>';
+        heads.forEach((_, i) => { html += `<td${aligns[i] ? ` style="text-align:${aligns[i]}"` : ''}>${inlineMarkdown(cells[i] || '')}</td>`; });
+        html += '</tr>';
+        cursor++;
+      }
+      return { html: html + '</tbody></table>', next: cursor };
+    }
+
+    function expandFlattenedTable(markdown) {
+      const normalized = markdown.replace(/^\\\|/, '|').trim();
+      if (normalized.includes('\n') || !/\|\s*:?\-{3,}/.test(normalized)) return markdown;
+
+      const parts = normalized.split('|').map(part => part.trim());
+      if (parts[0] === '') parts.shift();
+      if (parts[parts.length - 1] === '') parts.pop();
+
+      const firstDivider = parts.findIndex(part => /^:?-{3,}:?$/.test(part));
+      const columnCount = firstDivider > 0 && parts[firstDivider - 1] === '' ? firstDivider - 1 : firstDivider;
+      if (columnCount < 2 || columnCount > 20 || parts.length < columnCount * 2) return markdown;
+
+      const rows = [];
+      let cursor = 0;
+      while (cursor + columnCount <= parts.length) {
+        rows.push(parts.slice(cursor, cursor + columnCount));
+        cursor += columnCount;
+        if (cursor < parts.length) {
+          if (parts[cursor] !== '') return markdown;
+          cursor += 1;
+        }
+      }
+      if (cursor !== parts.length || rows.length < 2) return markdown;
+
+      return rows.map(row => `| ${row.join(' | ')} |`).join('\n');
+    }
+
+    function renderMarkdown(markdown) {
+      markdown = expandFlattenedTable(markdown);
+      const lines = markdown.replace(/\r\n?/g, '\n').split('\n');
+      const output = [];
+      let i = 0;
+      while (i < lines.length) {
+        const line = lines[i];
+        if (!line.trim()) { i++; continue; }
+
+        const table = parseTable(lines, i);
+        if (table) { output.push(table.html); i = table.next; continue; }
+
+        const fence = line.match(/^\s*```\s*([\w-]*)\s*$/);
+        if (fence) {
+          const language = fence[1]; const code = []; i++;
+          while (i < lines.length && !/^\s*```\s*$/.test(lines[i])) { code.push(lines[i]); i++; }
+          if (i < lines.length) i++;
+          output.push(`<pre><code${language ? ` class="language-${escapeHtml(language)}"` : ''}>${escapeHtml(code.join('\n'))}</code></pre>`);
+          continue;
+        }
+
+        const heading = line.match(/^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/);
+        if (heading) { const level = heading[1].length; output.push(`<h${level}>${inlineMarkdown(heading[2])}</h${level}>`); i++; continue; }
+        if (/^\s*((\*\s*){3,}|(-\s*){3,}|(_\s*){3,})$/.test(line)) { output.push('<hr>'); i++; continue; }
+
+        if (/^\s*>/.test(line)) {
+          const quote = [];
+          while (i < lines.length && /^\s*>/.test(lines[i])) { quote.push(lines[i].replace(/^\s*>\s?/, '')); i++; }
+          output.push(`<blockquote>${renderMarkdown(quote.join('\n'))}</blockquote>`); continue;
+        }
+
+        const listMatch = line.match(/^\s*([-+*]|\d+[.)])\s+(.*)$/);
+        if (listMatch) {
+          const ordered = /^\d/.test(listMatch[1]); const items = [];
+          while (i < lines.length) {
+            const itemMatch = lines[i].match(/^\s*([-+*]|\d+[.)])\s+(.*)$/);
+            if (!itemMatch || (/^\d/.test(itemMatch[1])) !== ordered) break;
+            let content = itemMatch[2]; i++;
+            while (i < lines.length && /^\s{2,}[^\s]/.test(lines[i]) && !/^\s*([-+*]|\d+[.)])\s+/.test(lines[i])) { content += `\n${lines[i].trim()}`; i++; }
+            const task = content.match(/^\[([ xX])\]\s+(.*)$/);
+            if (task) items.push(`<li class="task-item"><input type="checkbox" disabled ${task[1].toLowerCase() === 'x' ? 'checked' : ''}>${inlineMarkdown(task[2])}</li>`);
+            else items.push(`<li>${inlineMarkdown(content)}</li>`);
+          }
+          output.push(`<${ordered ? 'ol' : 'ul'}>${items.join('')}</${ordered ? 'ol' : 'ul'}>`); continue;
+        }
+
+        const paragraph = [line]; i++;
+        while (i < lines.length && lines[i].trim() && !/^\s*```/.test(lines[i]) && !/^\s{0,3}#{1,6}\s+/.test(lines[i]) && !/^\s*>/.test(lines[i]) && !/^\s*([-+*]|\d+[.)])\s+/.test(lines[i])) { paragraph.push(lines[i]); i++; }
+        output.push(`<p>${inlineMarkdown(paragraph.join('\n'))}</p>`);
+      }
+      return output.join('\n');
+    }
+
+    function nodeToMarkdown(node, depth = 0) {
+      if (node.nodeType === Node.TEXT_NODE) return node.nodeValue.replace(/\s+/g, ' ');
+      if (node.nodeType !== Node.ELEMENT_NODE) return '';
+      const tag = node.tagName.toLowerCase();
+      const inner = () => Array.from(node.childNodes).map(child => nodeToMarkdown(child, depth)).join('');
+      if (tag === 'br') return '  \n';
+      if (/^h[1-6]$/.test(tag)) return `${'#'.repeat(Number(tag[1]))} ${inner().trim()}\n\n`;
+      if (tag === 'strong' || tag === 'b') return `**${inner().trim()}**`;
+      if (tag === 'em' || tag === 'i') return `*${inner().trim()}*`;
+      if (tag === 'del' || tag === 's' || tag === 'strike') return `~~${inner().trim()}~~`;
+      if (tag === 'code' && node.parentElement?.tagName.toLowerCase() !== 'pre') return `\`${node.textContent}\``;
+      if (tag === 'pre') return `\`\`\`\n${node.textContent.replace(/\n$/, '')}\n\`\`\`\n\n`;
+      if (tag === 'a') return `[${inner().trim()}](${safeUrl(node.getAttribute('href') || '')})`;
+      if (tag === 'img') return `![${node.getAttribute('alt') || ''}](${safeUrl(node.getAttribute('src') || '')})`;
+      if (tag === 'hr') return '---\n\n';
+      if (tag === 'blockquote') return inner().trim().split('\n').map(line => `> ${line}`).join('\n') + '\n\n';
+      if (tag === 'ul' || tag === 'ol') {
+        const ordered = tag === 'ol';
+        const items = Array.from(node.children).filter(child => child.tagName.toLowerCase() === 'li').map((li, idx) => {
+          const task = li.querySelector('input[type="checkbox"]');
+          const clone = li.cloneNode(true); if (task) clone.querySelector('input')?.remove();
+          const text = nodeToMarkdown(clone).trim();
+          return `${ordered ? `${idx + 1}.` : '-'} ${task ? `[${task.checked ? 'x' : ' '}] ` : ''}${text}`;
+        });
+        return items.join('\n') + '\n\n';
+      }
+      if (tag === 'li') return inner();
+      if (tag === 'table') {
+        const rows = Array.from(node.querySelectorAll('tr')).map(row => Array.from(row.children).map(cell => cell.textContent.trim()));
+        if (!rows.length) return '';
+        const width = rows[0].length; const body = rows.slice(1);
+        return `| ${rows[0].join(' | ')} |\n| ${Array(width).fill('---').join(' | ')} |\n${body.map(row => `| ${row.join(' | ')} |`).join('\n')}\n\n`;
+      }
+      if (tag === 'p' || tag === 'div' || tag === 'section' || tag === 'article' || tag === 'main' || tag === 'header' || tag === 'footer') return `${inner().trim()}\n\n`;
+      return inner();
+    }
+
+    function convertHtmlToMarkdown(html) {
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const root = doc.body;
+      return Array.from(root.childNodes).map(node => nodeToMarkdown(node)).join('').replace(/\n{3,}/g, '\n\n').trim();
+    }
+
+    function markdownToPlainText(markdown) {
+      const html = renderMarkdown(markdown);
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      return doc.body.textContent.replace(/\n{3,}/g, '\n\n').trim();
+    }
+
+    function updateLineNumbers() {
+      const count = Math.max(1, source.value.split('\n').length);
+      lineNumbers.innerHTML = Array.from({ length: count }, (_, index) => `<span>${index + 1}</span>`).join('');
+      lineCount.textContent = count;
+    }
+
+    function syncScroll() { lineNumbers.scrollTop = source.scrollTop; }
+
+    function updateStats() {
+      const text = source.value;
+      charCount.textContent = text.length.toLocaleString('zh-CN');
+      wordCount.textContent = text.trim() ? text.trim().split(/\s+/).length.toLocaleString('zh-CN') : '0';
+      updateLineNumbers();
+    }
+
+    function updateLabels() {
+      const mode = modeSelect.value;
+      if (mode === 'md-html') {
+        inputTitle.textContent = '输入 Markdown'; outputTitle.textContent = 'HTML 预览'; inputMeta.textContent = '支持导入 .md · 自动还原连行表格'; outputMeta.textContent = '实时渲染';
+      } else if (mode === 'html-md') {
+        inputTitle.textContent = '输入 HTML'; outputTitle.textContent = 'Markdown 结果'; inputMeta.textContent = '可直接粘贴或导入 .html'; outputMeta.textContent = '实时转换';
+      } else {
+        inputTitle.textContent = '输入 Markdown'; outputTitle.textContent = '纯文本结果'; inputMeta.textContent = '去除格式，保留内容'; outputMeta.textContent = '实时提取';
+      }
+    }
+
+    function updatePreview() {
+      const value = source.value;
+      const mode = modeSelect.value;
+      updateLabels(); updateStats();
+      try {
+        localStorage.setItem('markdown-studio-draft', JSON.stringify({content: value, mode}));
+        saveState.textContent = '草稿已保存在此浏览器';
+      } catch {
+        saveState.textContent = '草稿未保存，请点“保存原文”下载文件';
+      }
+      if (!value.trim()) {
+        preview.className = 'preview empty';
+        preview.innerHTML = '<div class="empty-state"><div class="empty-icon"><svg class="icon" viewBox="0 0 24 24"><path d="M4 5h16v14H4z"></path><path d="M8 9h8M8 13h5"></path></svg></div><p>从左侧开始输入内容<br />转换结果会实时显示在这里</p></div>';
+        currentResult = '';
+        return;
+      }
+      preview.className = mode === 'md-html' ? 'preview' : 'preview markdown-output';
+      if (mode === 'md-html') { currentResult = renderMarkdown(value); preview.innerHTML = currentResult; }
+      if (mode === 'html-md') { currentResult = convertHtmlToMarkdown(value); preview.textContent = currentResult; }
+      if (mode === 'md-text') { currentResult = markdownToPlainText(value); preview.textContent = currentResult; }
+    }
+
+    function showToast(message) {
+      toast.textContent = message; toast.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+    }
+
+    async function copyResult() {
+      if (!currentResult) { showToast('还没有可复制的结果'); return; }
+      try { await navigator.clipboard.writeText(currentResult); showToast('结果已复制到剪贴板'); }
+      catch { showToast('复制失败，请手动选择结果'); }
+    }
+
+    function downloadResult() {
+      if (!currentResult) { showToast('还没有可下载的结果'); return; }
+      const mode = modeSelect.value;
+      let content = currentResult; let filename = 'converted-result'; let type = 'text/plain;charset=utf-8';
+      if (mode === 'md-html') { content = `<!doctype html>\n<html lang="zh-CN">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>Converted Markdown</title>\n</head>\n<body>\n${currentResult}\n</body>\n</html>`; filename += '.html'; type = 'text/html;charset=utf-8'; }
+      else if (mode === 'html-md') filename += '.md';
+      else filename += '.txt';
+      downloadText(content, filename, type);
+    }
+
+    function downloadText(content, filename, type) {
+      const blob = new Blob(['\uFEFF', content], { type });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = filename;
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      showToast(`已开始下载 ${filename}`);
+    }
+
+    function saveSource() {
+      const isHtml = modeSelect.value === 'html-md';
+      downloadText(source.value, isHtml ? '原文.html' : '原文.md',
+        isHtml ? 'text/html;charset=utf-8' : 'text/markdown;charset=utf-8');
+    }
+
+    function changeMode(nextMode) {
+      modeSelect.value = nextMode; updatePreview();
+    }
+
+    source.addEventListener('input', updatePreview);
+    source.addEventListener('scroll', syncScroll);
+    modeSelect.addEventListener('change', updatePreview);
+    document.getElementById('sampleBtn').addEventListener('click', () => { source.value = sampleMarkdown; changeMode('md-html'); source.focus(); showToast('示例内容已加载'); });
+    document.getElementById('clearBtn').addEventListener('click', () => { source.value = ''; updatePreview(); source.focus(); showToast('内容已清空'); });
+    document.getElementById('copyBtn').addEventListener('click', copyResult);
+    document.getElementById('saveSourceBtn').addEventListener('click', saveSource);
+    document.getElementById('downloadBtn').addEventListener('click', downloadResult);
+    document.getElementById('swapBtn').addEventListener('click', () => { changeMode(modeSelect.value === 'md-html' ? 'html-md' : 'md-html'); showToast(`已切换为${modeSelect.options[modeSelect.selectedIndex].text}`); });
+    document.getElementById('importBtn').addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', event => {
+      const file = event.target.files[0]; if (!file) return;
+      const reader = new FileReader(); reader.onload = () => {
+        const bytes = new Uint8Array(reader.result);
+        let decoded;
+        try {
+          decoded = new TextDecoder('utf-8', {fatal: true}).decode(bytes);
+        } catch {
+          decoded = new TextDecoder('gb18030').decode(bytes);
+        }
+        source.value = decoded.replace(/^\uFEFF/, '');
+        if (/\.html?$/i.test(file.name)) changeMode('html-md'); else changeMode('md-html');
+        showToast(`已导入 ${file.name}`); fileInput.value = '';
+      }; reader.readAsArrayBuffer(file);
+    });
+    themeToggle.addEventListener('click', () => { const next = document.body.dataset.theme === 'dark' ? 'light' : 'dark'; document.body.dataset.theme = next; localStorage.setItem('markdown-studio-theme', next); });
+    document.addEventListener('keydown', event => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') { event.preventDefault(); if (event.shiftKey) downloadResult(); else saveSource(); }
+      if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') { event.preventDefault(); copyResult(); }
+      if (event.key === 'Tab' && document.activeElement === source) { event.preventDefault(); const start = source.selectionStart; source.value = `${source.value.slice(0, start)}  ${source.value.slice(source.selectionEnd)}`; source.selectionStart = source.selectionEnd = start + 2; updatePreview(); }
+    });
+
+    source.value = sampleMarkdown;
+    try {
+      let draft;
+      try {
+        draft = JSON.parse(localStorage.getItem('markdown-studio-draft'));
+      } catch {
+        // Older versions stored the content and conversion mode separately.
+      }
+      if (typeof draft?.content !== 'string') {
+        draft = {
+          content: localStorage.getItem('markdown-studio-content'),
+          mode: localStorage.getItem('markdown-studio-mode')
+        };
+      }
+      source.value = draft.content ?? sampleMarkdown;
+      if (['md-html', 'html-md', 'md-text'].includes(draft.mode)) modeSelect.value = draft.mode;
+      if (localStorage.getItem('markdown-studio-theme') === 'dark') document.body.dataset.theme = 'dark';
+    } catch {
+      // File downloads remain available when browser storage is blocked.
+    }
+    updatePreview();
+  </script>
+</body>
+</html>

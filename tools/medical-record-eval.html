@@ -1,0 +1,1122 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>病历文书评测汇总工具</title>
+<style>
+:root {
+  --ink:#172e37; --muted:#52686e; --line:#dce6e7; --bg:#f2f6f5; --paper:#fff;
+  --dark:#142d34; --teal:#176c60; --mint:#b7ecd5; --mist:#e8f4ef;
+  font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  color:var(--ink); background:var(--bg);
+}
+* {box-sizing:border-box}
+body {margin:0; min-width:300px}
+[hidden] {display:none !important}
+button,input,select {font:inherit}
+button {cursor:pointer}
+button:disabled {cursor:default; opacity:.45}
+:focus-visible {outline:3px solid #35a88a; outline-offset:3px}
+.masthead {background:var(--dark); color:#fff; border-bottom:4px solid #73c7aa}
+.mast-inner,.app {max-width:1480px; margin:auto; padding-inline:clamp(16px,4vw,62px)}
+.mast-inner {display:flex; justify-content:space-between; align-items:flex-end; gap:18px; padding-block:28px 24px}
+h1 {font-size:clamp(25px,3vw,36px); font-weight:720; line-height:1.25; margin:0}
+.brand p {margin:7px 0 0; color:#c1dcd8}
+.actions {display:flex; gap:8px; flex-wrap:wrap}
+.btn {border:1px solid transparent; background:var(--teal); color:#fff; border-radius:7px; padding:8px 14px; white-space:nowrap; font-weight:600}
+.btn.secondary {background:#e7f1ee; color:#174b41; border-color:#d7e9e2}
+.btn.head {background:var(--mint); color:#143d32}
+.btn.head-secondary {background:transparent; color:#d1e4e0; border-color:#577178}
+.btn:hover:enabled {filter:brightness(1.07)}
+.app {padding-block:22px 44px}
+.panel {background:var(--paper); border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:18px}
+.drop {display:flex; align-items:center; justify-content:space-between; gap:15px; padding:16px 18px; border-radius:8px; border:1px dashed #87aba3; background:#f5faf7}
+.drop.drag {border-color:var(--teal); background:#d9efe5}
+.drop strong {display:block; font-size:17px; line-height:1.45}
+.drop span {color:var(--muted); font-size:13px}
+.file-input {position:absolute; width:1px; height:1px; opacity:0; overflow:hidden}
+.pick {display:inline-block; cursor:pointer}
+.file-input:focus-visible + .pick {outline:3px solid #35a88a; outline-offset:3px}
+.file-input:disabled + .pick {opacity:.5; pointer-events:none}
+.files {display:flex; flex-wrap:wrap; gap:7px; margin-top:10px}
+.files:empty {margin:0}
+.file-chip {display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:5px 9px; border-radius:7px; background:var(--mist); overflow-wrap:anywhere}
+.file-chip b {font-size:12px; white-space:nowrap}
+.file-chip button {color:#7b3c2b; background:transparent; border:0; font-weight:600}
+.hint {font-size:12px; color:var(--muted); margin:10px 3px 0}
+.status {display:none; margin-top:10px; padding:8px 10px; border-radius:7px; background:#eff3f3; overflow-wrap:anywhere}
+.status.show {display:block}
+.status.error {background:#fff0e9; color:#853d2c}
+.status.ok {background:var(--mist); color:#215c49}
+.cards {display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:10px; margin-bottom:12px}
+.card {background:var(--paper); border:1px solid var(--line); border-top:3px solid #75b6a0; border-radius:8px; padding:12px 13px; min-height:103px}
+.card:nth-child(2) {background:#e4f4ed; border-top-color:var(--teal)}
+.card small {display:block; color:var(--muted); font-size:12px}
+.card strong {display:block; font-size:clamp(20px,2.5vw,33px); letter-spacing:-.03em; line-height:1.45; font-variant-numeric:tabular-nums; overflow-wrap:anywhere}
+.card em {display:block; font-style:normal; color:var(--muted); font-size:12px}
+.summary-note {background:#e7f3ed; border-left:3px solid var(--teal); border-radius:6px; padding:10px 14px; margin:0 0 14px}
+.toolbar {display:flex; align-items:flex-end; flex-wrap:wrap; gap:10px}
+.toolbar label {display:grid; gap:3px; color:var(--muted); font-size:12px; font-weight:600}
+.toolbar input,.toolbar select {border:1px solid #c5d8d7; background:#fff; border-radius:6px; padding:7px 9px; color:var(--ink); font-size:14px; min-height:38px; max-width:270px}
+.toolbar .search-box {flex:1; min-width:160px}
+.compare-controls {padding:14px}
+.compare-controls label {min-width:0; max-width:100%}
+.compare-controls select {width:100%; max-width:350px; text-overflow:ellipsis}
+.tabs [data-value="compare"] {margin-left:auto}
+.toolbar .search-box input {max-width:none; width:100%}
+.tabs {display:flex; align-items:flex-end; gap:3px; margin:15px 0 16px; border-bottom:1px solid #c5d8d7; overflow:auto; padding:3px 2px 0}
+.tab {background:transparent; color:var(--muted); border:0; border-bottom:3px solid transparent; padding:9px 12px; white-space:nowrap}
+.tab.active {border-bottom-color:var(--teal); color:var(--teal); font-weight:700}
+.section-title {display:flex; justify-content:space-between; align-items:baseline; gap:10px; margin:18px 0 8px}
+.section-title h2 {font-size:17px; margin:0}
+.section-title .reason-actions {display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:8px}
+.reason-actions .btn {font-size:12px; padding:4px 9px}
+.section-title span,.footnote,.pager {color:var(--muted); font-size:12px}
+.table-wrap {overflow:auto; border:1px solid var(--line); border-radius:9px; background:#fff}
+.data-table {width:100%; border-collapse:collapse; font-size:13px; min-width:max-content}
+.data-table th {text-align:left; background:#e8f2ef; color:#244841; padding:8px 11px; white-space:nowrap}
+.sort-btn {border:0; padding:0; background:transparent; color:inherit; font-weight:700; white-space:nowrap}
+.data-table td {padding:8px 11px; border-top:1px solid #edf1f1; vertical-align:top; overflow-wrap:anywhere; max-width:420px}
+.data-table tbody tr:nth-child(even) {background:#f8faf9}
+.data-table tbody tr:hover {background:#eaf5ef}
+.num {text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums}
+.reason-cell {width:clamp(240px,26vw,410px)}
+.excerpt {white-space:pre-wrap; overflow-wrap:anywhere; max-height:4.8em; overflow:hidden; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical}
+.reason-cell.expanded .excerpt {display:block; max-height:none; overflow:visible; -webkit-line-clamp:unset}
+.reason-cell .reason-toggle {display:block; margin-top:4px}
+.link-btn {padding:0; background:transparent; color:var(--teal); border:0; font-weight:650; white-space:nowrap; text-decoration:underline; text-underline-offset:2px}
+.pill {display:inline-block; padding:2px 7px; border-radius:5px; font-size:12px; background:#e7f0ef; color:#36585a; white-space:nowrap}
+.pill.green {background:#e4f3e9; color:#245b42}
+.pill.orange {background:#fff0dc; color:#7d4a16}
+.pill.red {background:#fbe9e6; color:#913d39}
+.bar {height:8px; border-radius:6px; background:#eaf1ef; overflow:hidden; min-width:65px; margin-top:6px}
+.bar i {display:block; height:100%; background:#45a98a}
+.empty {text-align:center; color:var(--muted); padding:22px; background:#fff; border-radius:9px; border:1px solid var(--line)}
+.pager {display:flex; gap:10px; justify-content:flex-end; align-items:center; margin-top:10px}
+.footnote {margin-top:14px; line-height:1.7}
+.modal {border:0; color:var(--ink); background:var(--paper); border-radius:12px; padding:0; width:min(94vw,900px); max-height:86vh; box-shadow:0 14px 55px #102c3850}
+.modal::backdrop {background:#112d38a0}
+.modal-box {padding:16px}
+.modal-head {display:flex; justify-content:space-between; gap:12px; align-items:center; margin-bottom:8px}
+.modal-head h3 {margin:0; font-size:18px}
+.kv {display:grid; grid-template-columns:125px minmax(0,1fr); gap:8px; border-top:1px solid var(--line); padding-top:12px; margin-bottom:0}
+.kv dt {color:var(--muted)}
+.kv dd {margin:0; overflow-wrap:anywhere}
+.reason {font:inherit; margin:0; white-space:pre-wrap; background:#f1f6f4; border-radius:7px; padding:10px; overflow-wrap:anywhere}
+.modal.input-modal {width:min(96vw,1400px)}
+.input-layout {display:grid; grid-template-columns:minmax(240px,1fr) minmax(0,2fr); gap:18px}
+.input-context {max-height:64vh; overflow:auto}
+.input-context h4 {margin:8px 0}
+.input-tabs {display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px}
+.input-tabs .active {background:var(--teal); color:#fff}
+.input-content {width:100%; height:48vh; resize:vertical; border:1px solid #c5d8d7; border-radius:7px; padding:12px; font-family:inherit; font-size:13px; line-height:1.7; color:var(--ink); background:#f5f8f6; white-space:pre-wrap; overflow-wrap:anywhere}
+.input-tools {display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px}
+.input-tools input[type="search"] {min-width:100px; width:170px; padding:6px; border:1px solid #c5d8d7; border-radius:6px}
+.input-meta {overflow-wrap:anywhere; color:var(--muted); font-size:12px; margin-bottom:8px}
+@media (max-width:800px) {.input-layout {grid-template-columns:1fr}.input-context {max-height:25vh}.input-content {height:42vh}}
+@media (max-width:950px) {.cards {grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:600px) {
+  .mast-inner {display:block}
+  .actions {margin-top:12px}
+  .cards {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .drop {padding:12px; gap:8px}
+  .toolbar label {flex:1 1 125px; min-width:0}
+  .toolbar select {width:100%}
+  .kv {grid-template-columns:minmax(0,1fr); gap:5px}
+}
+</style>
+</head>
+<body>
+<header class="masthead">
+  <div class="mast-inner">
+    <div class="brand"><h1>病历文书评测汇总</h1><p>批次得分、字段扣分与原始理由</p></div>
+    <div class="actions">
+      <button class="btn head" id="exportCsv" disabled>导出当前页 CSV</button>
+      <button class="btn head-secondary" id="clearAll" disabled>清空</button>
+    </div>
+  </div>
+</header>
+<div class="app">
+  <section class="panel" aria-label="导入评测结果">
+    <div class="drop" id="dropZone">
+      <div><strong>拖入评测结果文件</strong><span>支持多选 · UTF-8 CSV、JSON、JSONL</span></div>
+      <div>
+        <input id="fileInput" class="file-input" type="file" multiple accept=".csv,.json,.jsonl,.ndjson,.txt">
+        <label class="btn pick" for="fileInput">选择文件</label>
+      </div>
+    </div>
+    <div class="files" id="fileList"></div>
+    <p class="hint">CSV 读取「输出:result」等评测列。JSON 支持单条结果或结果数组。文件在浏览器本地处理。</p>
+    <div class="status" id="status" role="status" aria-live="polite"></div>
+  </section>
+  <main id="main" hidden>
+    <div id="summaryControls">
+    <div class="cards" id="cards"></div>
+    <p class="summary-note" id="summaryNote"></p>
+    <div class="toolbar">
+      <label>批次<select id="batchFilter"><option value="">全部批次</option></select></label>
+      <label>模块<select id="moduleFilter"><option value="">全部模块</option></select></label>
+      <label>维度<select id="dimensionFilter"><option value="">全部维度</option></select></label>
+      <label class="search-box">搜索<input id="search" type="search" placeholder="字段、扣分理由、样本编号"></label>
+      <button class="btn secondary" id="resetFilter">重置筛选</button>
+    </div>
+    <p class="hint" id="scopeNote"></p>
+    </div>
+    <nav class="tabs" id="tabs" aria-label="评测汇总视图"></nav>
+    <div id="compareControls" class="panel compare-controls" hidden>
+      <div class="toolbar">
+        <label>基准文件<select id="compareBase"></select></label>
+        <label id="compareTargetLabel" hidden>对照文件<select id="compareTarget"></select></label>
+        <label>对比视图<select id="compareMode">
+          <option value="overview">总体对比</option><option value="module">模块扣分</option>
+          <option value="dimension">模块与维度</option><option value="field">字段扣分</option><option value="samples">逐样本对照</option>
+        </select></label>
+        <label id="compareScopeLabel" hidden>统计范围<select id="compareScope"><option value="all">全部有效记录</option><option value="paired">仅共同样本</option></select></label>
+        <label id="compareDirectionLabel" hidden>分数变化<select id="compareDirection"><option value="all">全部</option><option value="improved">升分</option><option value="declined">降分</option><option value="equal">持平</option></select></label>
+        <label id="compareSearchLabel" hidden>样本编号<input id="compareSearch" type="search" placeholder="搜索样本编号"></label>
+      </div>
+      <p class="hint" id="compareNote"></p>
+    </div>
+    <section id="view"></section>
+    <p class="footnote">维度实扣按「配额减维度得分」乘以模块权重计算。超额封顶的实扣按原始扣分段标称分比例分配，多字段共用同一扣分段时按字段数均分。统计单位为评测记录，同一病例的不同批次分别计数。</p>
+  </main>
+</div>
+<dialog class="modal" id="modal" aria-labelledby="modalTitle">
+  <div class="modal-box">
+    <div class="modal-head"><h3 id="modalTitle">扣分明细</h3><button class="btn secondary" id="modalClose">关闭</button></div>
+    <div id="modalBody"></div>
+  </div>
+</dialog>
+<script>
+(() => {
+  'use strict';
+  const fieldNames = {
+    chief_complaint:'主诉', physical_examination:'入院体格检查', mental_status_examination:'入院精神检查',
+    risk_assessment:'入院风险评估', admission_diagnosis:'入院诊断', laboratory_test_results:'检验',
+    non_laboratory_test_results:'检查', pathology_results:'病理结果', surgical_summary:'手术信息',
+    surgery_summary:'手术信息', discharge_medications:'出院带药', present_history_summary:'入院现病史摘要',
+    relevant_medical_history:'相关重要病史', ancillary_test_results:'入院前辅助检查', discharge_condition:'出院情况',
+    hospital_course:'诊疗经过完整版', hospital_course_concise:'诊疗经过精简版', discharge_diagnosis:'出院诊断',
+    treatment_outcome:'治疗结果', incision_healing_grade:'切口愈合等级', medication_guidance:'用药指导',
+    nutrition_guidance:'营养指导', rehabilitation_guidance:'康复指导', precautions:'注意事项', follow_up_plan:'复诊随访',
+    '手术情况':'手术信息', '手术/操作':'手术信息', '现病史摘要':'入院现病史摘要', '相关病史':'相关重要病史',
+    '诊疗经过':'诊疗经过完整版'
+  };
+  const safetyNames = {success:'完成', needs_review:'待复核', not_assessable:'不可评估'};
+  const tabs = [
+    ['overview','总体'], ['modules','模块与维度'], ['fields','字段排行'], ['cross','字段 × 维度'],
+    ['deductions','维度扣分明细'], ['segments','字段扣分明细'], ['samples','样本得分'], ['compare','文件对比']
+  ];
+  const state = {files:[], runs:[], deductions:[], fieldRows:[], byDeduction:new Map(), byRun:new Map(), tab:'overview', page:0, busy:false,
+    segmentSort:{column:7, direction:'desc'}, inputView:null,
+    compare:{base:'', target:'', mode:'overview', scope:'all', direction:'all', query:''}};
+  const $ = id => document.getElementById(id);
+  const total = (rows, value) => rows.reduce((sum, row) => sum + value(row), 0);
+  const near = (a, b) => Math.abs(a - b) < 1e-7;
+  const number = value => (typeof value === 'number' || (typeof value === 'string' && value.trim() !== '')) && Number.isFinite(Number(value)) ? Number(value) : null;
+  const fmt = n => n == null ? '—' : n.toLocaleString('zh-CN', {minimumFractionDigits:2, maximumFractionDigits:2});
+  const pct = (n, d) => d ? `${(100 * n / d).toFixed(2)}%` : '—';
+  const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
+  const text = value => String(value ?? '').trim();
+  const first = (...values) => values.map(text).find(Boolean) || '';
+  const pairs = (rows, key) => {
+    const map = new Map();
+    for (const row of rows) {
+      const name = key(row);
+      if (!map.has(name)) map.set(name, []);
+      map.get(name).push(row);
+    }
+    return [...map.entries()];
+  };
+
+  // Keep line breaks inside quoted CSV cells and count logical CSV records.
+  function readCsv(source) {
+    const rows = [];
+    let row = [], value = '', quoted = false, closed = false;
+    for (let i = 0; i < source.length; i++) {
+      const ch = source[i];
+      if (quoted) {
+        if (ch === '"' && source[i + 1] === '"') { value += '"'; i++; }
+        else if (ch === '"') { quoted = false; closed = true; }
+        else value += ch;
+      } else if (ch === ',' || ch === '\n' || ch === '\r') {
+        row.push(value);
+        value = '';
+        closed = false;
+        if (ch !== ',') {
+          if (ch === '\r' && source[i + 1] === '\n') i++;
+          rows.push(row);
+          row = [];
+        }
+      } else if (!value && !closed && ch === '"') {
+        quoted = true;
+      } else if (ch === '"' || (closed && ch !== ' ' && ch !== '\t')) {
+        throw new Error(`CSV 第 ${rows.length + 1} 条记录的引号格式有误`);
+      } else if (!closed) value += ch;
+    }
+    if (quoted) throw new Error(`CSV 第 ${rows.length + 1} 条记录的引号未闭合`);
+    if (row.length || value || closed) rows.push([...row, value]);
+    return rows;
+  }
+
+  function decode(value) {
+    for (let depth = 0; typeof value === 'string' && depth < 3; depth++) {
+      const cleaned = value.trim().replace(/^```(?:json)?\s*\n([\s\S]*?)\n```$/i, '$1');
+      try { value = JSON.parse(cleaned); }
+      catch { return undefined; }
+    }
+    return value;
+  }
+  const record = value => !!value && typeof value === 'object' && !Array.isArray(value);
+  function findEvaluation(input, depth = 0) {
+    const obj = decode(input);
+    if (!record(obj) || depth > 5) return null;
+    if ('score' in obj && record(obj.details)) return obj;
+    for (const key of ['输出:result','输出：result','result','output','evaluation','data']) {
+      const ev = findEvaluation(obj[key], depth + 1);
+      if (ev) return ev;
+    }
+    return null;
+  }
+
+  function entriesFromFile(filename, source) {
+    const input = source.replace(/^\ufeff/, '');
+    if (!input.trim()) throw new Error('文件为空');
+    if (/\.csv$/i.test(filename)) {
+      const [header, ...rows] = readCsv(input);
+      const names = header.map(c => c.trim());
+      const resultIndex = names.findIndex(c => /^(输出\s*[:：]\s*result|result|output|评测结果|OutputText_finalResult\|评测结果)$/i.test(c));
+      return rows.flatMap((row, i) => {
+        if (!row.some(c => c.trim())) return [];
+        if (row.length !== names.length) return [{row:i + 2, error:`列数为 ${row.length}，表头有 ${names.length} 列`}];
+        const meta = Object.fromEntries(names.map((key, j) => [key, row[j]]));
+        const candidate = resultIndex === -1 ? row.find(value => /^\s*[{"]/.test(value) && findEvaluation(value)) : row[resultIndex];
+        return [{row:i + 2, meta, candidate}];
+      });
+    }
+    const parsed = decode(input);
+    if (parsed !== undefined) {
+      const list = [parsed, parsed?.results, parsed?.data, parsed?.records].find(Array.isArray) || [parsed];
+      return list.map((candidate, i) => ({row:i + 1, meta:candidate, candidate}));
+    }
+    if (!/\.(jsonl|ndjson|txt)$/i.test(filename)) throw new Error('文件不是有效的 JSON');
+    return input.split(/\r?\n/).flatMap((line, i) => line.trim() ? [{row:i + 1, meta:decode(line), candidate:line}] : []);
+  }
+
+  function reasonSegments(reason) {
+    const pattern = /扣\s*(\d+(?:\.\d+)?)\s*分\s*[:：]\s*[\[［【]([^\]］】]+)[\]］】]/g;
+    const matches = [...reason.matchAll(pattern)];
+    return matches.map((m, i) => {
+      const terms = m[2].split(/[、,，；;]/).map(text).filter(Boolean);
+      const fields = [...new Set(terms.map(field => Object.hasOwn(fieldNames, field) ? fieldNames[field] : field))];
+      return {nominal:Number(m[1]), fields, original:reason.slice(m.index, matches[i + 1]?.index ?? reason.length).trim()};
+    });
+  }
+
+  // Preserve input cells on their own run; never join across files by row or sample ID.
+  function extractInputs(meta) {
+    return Object.entries(meta).filter(([key]) => /^(基本信息|原始资料|参考.*(?:记录|文书)|待评.*(?:记录|文书)|Basic_basic(?:\||$)|InputText_|basic_info$|basicInfo$|input$|inputs$|inputText$|outputText$|reference$)/i.test(key))
+      .map(([key,value]) => ({name:key.includes('|') ? key.split('|').slice(1).join('|') : key,
+        raw:typeof value === 'string' ? value : value == null ? '' : JSON.stringify(value,null,2)}));
+  }
+
+  function normalize(entry, filename) {
+    if (entry.error) throw new Error(entry.error);
+    const meta = record(entry.meta) ? entry.meta : {};
+    const ev = findEvaluation(entry.candidate);
+    if (!ev) throw new Error('缺少有效的 score 与 details');
+    const score = number(ev.score);
+    if (score === null || score < 0 || score > 100) throw new Error('总分须为 0 至 100');
+    const basicKey = Object.keys(meta).find(k => /^(基本信息|Basic_basic(?:\||$))/i.test(k));
+    const basic = decode(meta[basicKey] ?? meta.basic_info ?? meta.basicInfo) || {};
+    const actualSample = first(basic.sample_index, basic.sample_id, meta['样本编号'], meta['样本ID'], meta.sample_index, meta.sample_id, meta.sampleId, ev.sample_index, ev.sample_id, ev.sampleId, basic.id, meta.id, ev.id);
+    const version = first(meta['结果版本'], meta.batch, meta.version, ev.batch, ev.version, filename.match(/\bv\d+\b|_v\d+(?=\D|$)/i)?.[0]?.replace(/^_/, ''));
+    const batch = version ? (/^v?\d+$/i.test(version) ? `v${version.replace(/^v/i, '')}` : version) : filename.replace(/\.[^.]+$/, '');
+    const modules = [];
+    const deductions = [];
+    if (!Object.keys(ev.details).length) throw new Error('details 中没有模块');
+    for (const [moduleKey, config] of Object.entries(ev.details)) {
+      const rule = config?.rule;
+      if (!record(rule?.threshold) || !record(config?.evaluation)) throw new Error(`模块 ${moduleKey} 缺少配额或评分明细`);
+      const weight = number(rule.weight_value);
+      if (weight === null || weight < 0 || weight > 1) throw new Error(`模块 ${moduleKey} 的权重无效`);
+      const module = first(rule.name, moduleKey);
+      let moduleMax = 0, moduleScore = 0;
+      if (!Object.keys(rule.threshold).length) throw new Error(`模块 ${moduleKey} 没有维度配额`);
+      for (const [dimensionKey, limit] of Object.entries(rule.threshold)) {
+        const cap = number(limit);
+        const evaluation = config.evaluation[dimensionKey];
+        const got = number(evaluation?.score);
+        if (cap === null || got === null || cap < 0 || got < 0 || got > cap + 1e-7) throw new Error(`模块 ${module} 的维度 ${dimensionKey} 缺少有效分数或配额`);
+        const dimension = first(ev.dimension_desc?.[dimensionKey]?.name, dimensionKey);
+        const actual = Math.max(0, cap - got);
+        moduleMax += cap * weight;
+        moduleScore += got * weight;
+        if (near(actual, 0)) continue;
+        const reason = typeof evaluation.reason === 'string' ? evaluation.reason : JSON.stringify(evaluation.reason ?? '');
+        const segments = reasonSegments(reason);
+        const nominalTotal = total(segments, s => s.nominal);
+        const nominal = nominalTotal > 0 ? nominalTotal : null;
+        const verified = nominal !== null && near(Math.min(cap, nominal), actual);
+        const status = !verified ? '待核对' : nominal > cap && !near(nominal, cap) ? '超额封顶' : near(nominal, cap) ? '恰好扣至零' : '低于配额';
+        deductions.push({module, dimension, weight, cap, got, actual, weighted:actual * weight, nominal,
+          status, excess:verified ? Math.max(0, nominal - actual) * weight : null, reason, segments});
+      }
+      modules.push({module, max:moduleMax, score:moduleScore, loss:moduleMax - moduleScore});
+    }
+    const safety = ev.safety || {};
+    const status = first(safety.status, safety.quality_status, '未标注');
+    return {score, batch, realSample:actualSample, sample:actualSample || `记录 ${entry.row}`, dept:first(basic.visit_department, meta.department),
+      runId:first(meta['运行ID'], meta.run_id, meta.runId, ev.run_id), source:filename, row:entry.row,
+      safety:Object.hasOwn(safetyNames, status) ? safetyNames[status] : status,
+      qualityLoss:total(deductions, d => d.weighted), gate:number(safety.gate_deduction), scoreCap:number(safety.score_cap),
+      modules, deductions, ev, inputs:extractInputs(meta)};
+  }
+
+  function allocatedFields(deduction) {
+    if (!deduction.nominal || !deduction.segments.some(segment => segment.fields.length)) {
+      return [{nominal:null, fields:['未标注字段'], original:deduction.reason, weighted:deduction.weighted}];
+    }
+    return deduction.segments.map(segment => ({
+      ...segment, fields:segment.fields.length ? segment.fields : ['未标注字段'],
+      weighted:deduction.weighted * segment.nominal / deduction.nominal
+    }));
+  }
+
+  function rebuild() {
+    state.runs = [];
+    state.deductions = [];
+    state.fieldRows = [];
+    state.byRun.clear();
+    state.byDeduction.clear();
+    const runIds = new Set();
+    let duplicate = 0, segmentIndex = 0;
+    for (const file of state.files) {
+      for (const run of file.runs) {
+        const identity = JSON.stringify([run.batch, run.runId]);
+        if (run.runId && runIds.has(identity)) { duplicate++; continue; }
+        if (run.runId) runIds.add(identity);
+        run.key = state.runs.length + 1;
+        state.runs.push(run);
+        state.byRun.set(run.key, run);
+        for (const deduction of run.deductions) {
+          deduction.id = state.deductions.length + 1;
+          deduction.run = run;
+          state.deductions.push(deduction);
+          state.byDeduction.set(deduction.id, deduction);
+          for (const segment of allocatedFields(deduction)) {
+            const fields = segment.fields;
+            const id = ++segmentIndex;
+            for (const field of fields) {
+              state.fieldRows.push({id, deduction, run, module:deduction.module, dimension:deduction.dimension, field,
+                group:fields.join('、'), reason:segment.original, nominal:segment.nominal, weighted:segment.weighted / fields.length,
+                estimated:fields.length > 1 || deduction.status === '超额封顶' || deduction.status === '待核对'});
+            }
+          }
+        }
+      }
+    }
+    state.duplicates = duplicate;
+    state.page = 0;
+    render();
+  }
+
+  async function loadFiles(files) {
+    if (state.busy || !files.length) return;
+    state.busy = true;
+    $('fileInput').disabled = true;
+    $('clearAll').disabled = true;
+    $('status').className = 'status show';
+    $('status').textContent = `正在读取 ${files.length} 个文件…`;
+    const messages = [];
+    try {
+      for (const file of files) {
+        try {
+          const bytes = await file.arrayBuffer();
+          const hash = globalThis.crypto?.subtle ? Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join('') : `${file.name}/${file.size}/${file.lastModified}`;
+          if (state.files.some(f => f.hash === hash)) { messages.push(`${file.name} 已导入`); continue; }
+          const source = new TextDecoder().decode(bytes);
+          if (source.includes('\ufffd')) {
+            try { new TextDecoder('utf-8', {fatal:true}).decode(bytes); }
+            catch { throw new Error('需要 UTF-8 编码的文件'); }
+          }
+          const entries = entriesFromFile(file.name, source);
+          const runs = [], errors = [];
+          for (const entry of entries) {
+            try { runs.push(normalize(entry, file.name)); }
+            catch (error) { errors.push(`第 ${entry.row} 条记录  ${error.message}`); }
+          }
+          state.files.push({name:file.name, hash, runs, errors});
+          if (!runs.length && !errors.length) messages.push(`${file.name} 没有结果记录`);
+        } catch (error) {
+          messages.push(`${file.name}  ${error.message}`);
+        }
+      }
+    } finally {
+      state.busy = false;
+      $('fileInput').disabled = false;
+      $('fileInput').value = '';
+      rebuild();
+      if (messages.length) {
+        $('status').textContent += ` · ${messages.join(' · ')}`;
+        $('status').className = 'status show error';
+      }
+    }
+  }
+
+  function populateSelect(id, values, all) {
+    const select = $(id), old = select.value;
+    const unique = [...new Set(values)].sort((a, b) => a.localeCompare(b, 'zh-CN', {numeric:true}));
+    select.replaceChildren(new Option(all, ''), ...unique.map(v => new Option(v, v)));
+    if (unique.includes(old)) select.value = old;
+  }
+
+  function reportScope() {
+    const batch = $('batchFilter').value;
+    const module = $('moduleFilter').value;
+    const dimension = $('dimensionFilter').value;
+    const search = $('search').value.trim().toLowerCase();
+    const runs = state.runs.filter(run => !batch || batch === run.batch);
+    const runMatches = run => [run.sample, run.batch, run.dept, run.source].some(value => value.toLowerCase().includes(search));
+    const dimensionMatches = d => (!module || module === d.module) && (!dimension || dimension === d.dimension);
+    const deductionMatches = d => !search || runMatches(d.run) || [d.module, d.dimension, d.reason, ...d.segments.flatMap(segment => segment.fields)].some(value => value.toLowerCase().includes(search));
+    const deductions = state.deductions.filter(d => (!batch || batch === d.run.batch) && dimensionMatches(d) && deductionMatches(d));
+    const deductionIds = new Set(deductions.map(d => d.id));
+    const fieldRows = state.fieldRows.filter(row => deductionIds.has(row.deduction.id));
+    const matchedRuns = new Set(deductions.map(d => d.run.key));
+    const samples = runs.filter(run => module || dimension ? matchedRuns.has(run.key) : runMatches(run) || matchedRuns.has(run.key));
+    return {runs, deductions, fieldRows, samples, filtered:!!(module || dimension || search), batch};
+  }
+
+  function stats(runs) {
+    const scores = runs.map(r => r.score).sort((a, b) => a - b);
+    const n = scores.length;
+    return {n, avg:n ? total(scores, s => s) / n : null, median:n ? (scores[Math.floor((n - 1) / 2)] + scores[Math.floor(n / 2)]) / 2 : null,
+      min:scores[0], max:scores.at(-1), gte90:scores.filter(s => s >= 90).length, low:scores.filter(s => s < 85).length,
+      full:scores.filter(s => near(s, 100)).length, loss:total(runs, r => r.qualityLoss), finalLoss:total(scores, s => 100 - s)};
+  }
+
+  function grouped(rows, keys, identifyRun = row => row.run.key) {
+    return pairs(rows, row => JSON.stringify(keys.map(k => row[k]))).map(([serialized, members]) => {
+      const labels = JSON.parse(serialized);
+      const uniqueRuns = new Set(members.map(identifyRun)).size;
+      const weighted = total(members, m => m.weighted);
+      const estimated = total(members, m => m.estimated ? m.weighted : 0);
+      return {labels, members, uniqueRuns, weighted, estimated};
+    }).sort((a, b) => b.weighted - a.weighted || a.labels.join(' ').localeCompare(b.labels.join(' '), 'zh-CN'));
+  }
+
+  function representative(members) {
+    const examples = pairs(members, row => {
+      const title = row.reason.split('→').at(-1).trim();
+      return title || row.reason.trim();
+    }).sort((a, b) => b[1].length - a[1].length || b[1][0].weighted - a[1][0].weighted);
+    const [summary, list] = examples[0] || [];
+    return list ? {summary, first:list[0]} : null;
+  }
+
+  const action = (label, kind, value) => ({label, kind, value});
+  const capPill = status => ({pill:status, color:status === '超额封顶' ? 'red' : status === '待核对' || status === '恰好扣至零' ? 'orange' : 'green'});
+  const safetyPill = status => ({pill:status, color:status === '完成' ? 'green' : status === '待复核' ? 'orange' : ''});
+  function cellHtml(value) {
+    if (value?.kind) return `<button class="link-btn" data-action="${escape(value.kind)}" data-value="${escape(value.value)}">${escape(value.label)}</button>`;
+    if (value?.pill) return `<span class="pill ${escape(value.color)}">${escape(value.pill)}</span>`;
+    if (value?.bar != null) return `<div class="bar" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, value.bar))}%"></i></div>`;
+    if (value?.reason != null) {
+      const reason = escape(value.reason);
+      if (!reason || reason === '—') return reason || '—';
+      return `<div class="reason-cell">
+        <div class="excerpt">${reason}</div>
+        <button type="button" class="link-btn reason-toggle" data-action="toggle-reason" aria-expanded="false">展开全文</button>
+        ${value.inputRow != null ? `<button type="button" class="link-btn" data-action="segment-input" data-value="${value.inputRow}">查看原始输入</button>` : ''}
+      </div>`;
+    }
+    return escape(value);
+  }
+
+  function tableBlock(title, headers, rows, options = {}) {
+    return {title, headers, rows, ...options};
+  }
+  function tableHtml(block) {
+    if (!block.rows.length) return `<div class="section-title"><h2>${escape(block.title)}</h2></div><div class="empty">当前条件下没有记录</div>`;
+    const pageSize = 40;
+    const pages = Math.ceil(block.rows.length / pageSize);
+    const page = block.paginate ? Math.min(state.page, pages - 1) : 0;
+    const visible = block.paginate ? block.rows.slice(page * pageSize, (page + 1) * pageSize) : block.rows;
+    const note = `<span>${escape(block.note || `${block.rows.length} 项`)}</span>`;
+    const controls = block.bulkReasons ? `<div class="reason-actions">
+      <button type="button" class="btn secondary" data-action="expand-page-reasons">展开本页</button>
+      <button type="button" class="btn secondary" data-action="collapse-page-reasons">收起本页</button>
+      ${note}
+    </div>` : note;
+    return `<div class="section-title"><h2>${escape(block.title)}</h2>${controls}</div>
+      <div class="table-wrap"><table class="data-table"><thead><tr>${block.headers.map((h,i) => block.sortable?.includes(i) ? `<th scope="col" aria-sort="${state.segmentSort.column === i ? (state.segmentSort.direction === 'asc' ? 'ascending' : 'descending') : 'none'}"><button class="sort-btn" data-action="sort-segments" data-value="${i}" title="点击按${escape(h)}排序">${escape(h)} ${state.segmentSort.column === i ? (state.segmentSort.direction === 'asc' ? '↑' : '↓') : '↕'}</button></th>` : `<th scope="col">${escape(h)}</th>`).join('')}</tr></thead>
+      <tbody>${visible.map(row => `<tr>${row.map((value, i) => `<td${block.numeric?.includes(i) ? ' class="num"' : ''}>${cellHtml(value)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      ${block.paginate && pages > 1 ? `<div class="pager"><button class="btn secondary" data-action="page" data-value="${page - 1}" ${page === 0 ? 'disabled' : ''}>上一页</button><span>${page + 1} / ${pages} 页 · ${block.rows.length} 项</span><button class="btn secondary" data-action="page" data-value="${page + 1}" ${page + 1 === pages ? 'disabled' : ''}>下一页</button></div>` : ''}`;
+  }
+
+  function overview(scope, summary) {
+    const n = summary.n;
+    const moduleStats = grouped(scope.deductions, ['module']);
+    const loss = total(moduleStats, row => row.weighted);
+    const bands = [['100 分', s => near(s,100)], ['95 至不足 100', s => s >= 95 && !near(s,100)],
+      ['90 至不足 95', s => s >= 90 && s < 95], ['85 至不足 90', s => s >= 85 && s < 90], ['低于 85 分', s => s < 85]];
+    const batches = pairs(scope.runs, r => r.batch).map(([name, runs]) => ({name, ...stats(runs)}));
+    const safety = pairs(scope.runs, r => r.safety).map(([status, runs]) => [safetyPill(status), runs.length, pct(runs.length, n)]);
+    const capped = scope.deductions.filter(d => d.status === '超额封顶');
+    const pending = scope.deductions.filter(d => d.status === '待核对');
+    const safetyControls = scope.runs.filter(r => (r.gate ?? 0) > 0 || r.scoreCap != null).length;
+    return [
+      tableBlock('各批次得分', ['批次','记录数','平均分','中位数','最低分','90 分及以上','总分累计扣分'], batches.map(b => [b.name,b.n,fmt(b.avg),fmt(b.median),fmt(b.min),pct(b.gte90,b.n),fmt(b.finalLoss)]), {numeric:[1,2,3,4,5,6]}),
+      tableBlock('模块扣分', ['模块','扣分记录数','加权实扣','占筛选维度扣分','分布'], moduleStats.map(r => [r.labels[0],r.uniqueRuns,fmt(r.weighted),pct(r.weighted,loss),{bar:loss ? 100*r.weighted/loss : 0}]), {numeric:[1,2,3]}),
+      tableBlock('得分分布', ['总分区间','记录数','占比','分布'], bands.map(([label, test]) => {
+        const count = scope.runs.filter(r => test(r.score)).length;
+        return [label,count,pct(count,n),{bar:n ? 100*count/n : 0}];
+      }), {numeric:[1,2]}),
+      tableBlock('安全状态', ['评测标记','记录数','占比'], safety, {numeric:[1,2], note:`${safetyControls} 条记录带有安全限分或额外扣分值`}),
+      tableBlock('扣分复算', ['指标','结果'], [['维度扣分条目',scope.deductions.length],['超额封顶',capped.length],
+        ['封顶扣减的加权分',fmt(total(capped, d => d.excess))],['理由待核对',pending.length],['维度加权实扣',fmt(loss)]])
+    ];
+  }
+
+  function viewBlocks(scope, summary) {
+    const {deductions, fieldRows, samples} = scope;
+    const loss = total(deductions, d => d.weighted);
+    if (state.tab === 'overview') return overview(scope, summary);
+    if (state.tab === 'modules') {
+      return [
+        tableBlock('评分维度汇总', ['维度','扣分记录数','维度条目','累计加权实扣','占筛选维度扣分'],
+          grouped(deductions, ['dimension']).map(g => [...g.labels,g.uniqueRuns,g.members.length,fmt(g.weighted),pct(g.weighted,loss)]), {numeric:[1,2,3,4]}),
+        tableBlock('模块与评分维度', ['模块','维度','扣分记录数','维度条目','累计加权实扣','超额封顶条目'],
+          grouped(deductions, ['module','dimension']).map(g => [...g.labels,g.uniqueRuns,g.members.length,fmt(g.weighted),g.members.filter(d => d.status === '超额封顶').length]), {numeric:[2,3,4,5]})
+      ];
+    }
+    if (state.tab === 'fields' || state.tab === 'cross') {
+      const cross = state.tab === 'cross';
+      const keys = cross ? ['module','field','dimension'] : ['module','field'];
+      return [tableBlock(cross ? '模块 × 字段 × 维度' : '字段扣分排行',
+        ['模块','字段',...(cross ? ['维度'] : []),'扣分记录数','原始扣分段数','拆分加权扣分','其中估算分摊','代表性扣分理由','操作'],
+        grouped(fieldRows, keys).map(g => {
+          const example = representative(g.members);
+          return [...g.labels,g.uniqueRuns,new Set(g.members.map(r => r.id)).size,fmt(g.weighted),fmt(g.estimated),
+            {reason:example?.summary || '—'},action('看原文','deduction',example?.first.deduction.id)];
+        }), {paginate:true, numeric:[keys.length, keys.length + 1, keys.length + 2, keys.length + 3]})];
+    }
+    if (state.tab === 'deductions') return [tableBlock('维度扣分明细', ['批次','样本编号','模块','维度','维度配额','标称原始分','实扣原始分','加权实扣','配额状态','扣分理由'],
+      [...deductions].sort((a,b) => b.weighted - a.weighted).map(d => [d.run.batch,d.run.sample,d.module,d.dimension,fmt(d.cap),fmt(d.nominal),fmt(d.actual),fmt(d.weighted),capPill(d.status),action('看原文','deduction',d.id)]), {paginate:true,numeric:[4,5,6,7]})];
+    if (state.tab === 'segments') return [tableBlock('字段扣分明细', ['批次','样本编号','模块','字段','维度','原段编号','涉及字段','拆分加权扣分','原始理由'],
+      sortFieldRows(fieldRows).map(r => [r.run.batch,r.run.sample,r.module,r.field,r.dimension,r.id,r.group,fmt(r.weighted),{reason:r.reason,inputRow:state.fieldRows.indexOf(r)}]),
+      {paginate:true,numeric:[5,7],bulkReasons:true,sortable:[0,1,2,3,4,5,6,7],note:`${fieldRows.length} 项 · 点击表头排序全部筛选结果`})];
+    return [tableBlock('样本得分', ['批次','样本编号','科室','总分','维度加权实扣','安全状态','来源文件','记录号','操作'],
+      [...samples].sort((a,b) => a.score - b.score).map(r => [r.batch,r.sample,r.dept,fmt(r.score),fmt(r.qualityLoss),safetyPill(r.safety),r.source,r.row,action('看结果','sample',r.key)]), {paginate:true,numeric:[3,4,7]})];
+  }
+
+  function sortFieldRows(rows) {
+    const getters = [r=>r.run.batch,r=>r.run.sample,r=>r.module,r=>r.field,r=>r.dimension,r=>r.id,r=>r.group,r=>r.weighted];
+    const {column,direction} = state.segmentSort;
+    return [...rows].sort((a,b) => {
+      const left = getters[column](a), right = getters[column](b);
+      const order = typeof left === 'number' ? left-right : left.localeCompare(right,'zh-CN',{numeric:true});
+      return (direction === 'asc' ? order : -order) || a.id-b.id || a.field.localeCompare(b.field,'zh-CN');
+    });
+  }
+
+  function sampleIndex(runs) {
+    const unique = new Map();
+    const repeated = new Set();
+    let withoutId = 0;
+    for (const run of runs) {
+      const id = run.realSample;
+      if (!id) { withoutId++; continue; }
+      if (unique.has(id)) repeated.add(id);
+      else unique.set(id, run);
+    }
+    for (const id of repeated) unique.delete(id);
+    return {unique, repeated, withoutId};
+  }
+
+  function compareFiles(base, target) {
+    const matched = [];
+    let baseOnly = 0;
+    let targetOnly = 0;
+    for (const [id, run] of base.index.unique) {
+      if (target.index.repeated.has(id)) continue;
+      const other = target.index.unique.get(id);
+      if (other) matched.push({id, base:run, target:other, delta:other.score - run.score});
+      else baseOnly++;
+    }
+    for (const id of target.index.unique.keys()) {
+      if (!base.index.unique.has(id) && !base.index.repeated.has(id)) targetOnly++;
+    }
+    const improved = matched.filter(pair => pair.delta > 1e-7).length;
+    const declined = matched.filter(pair => pair.delta < -1e-7).length;
+    return {base, target, matched, baseOnly, targetOnly, improved, declined, equal:matched.length - improved - declined};
+  }
+
+  function scoringSignature(run) {
+    return run.scoringSignature ??= JSON.stringify(Object.entries(run.ev.details).sort(([a], [b]) => a.localeCompare(b)).map(([key, {rule}]) => [
+      key, Number(rule.weight_value), Object.entries(rule.threshold).sort(([a], [b]) => a.localeCompare(b)).map(([dimension, cap]) => [dimension, Number(cap)])
+    ]));
+  }
+
+  function scoringStatus(baseRuns, targetRuns) {
+    const signatures = runs => new Set(runs.map(scoringSignature));
+    const base = signatures(baseRuns), target = signatures(targetRuns);
+    if (!base.size || !target.size) return '无可比记录';
+    if (base.size !== 1 || target.size !== 1) return '文件内配额或权重不统一';
+    return [...base][0] === [...target][0] ? '已核对权重及配额一致' : '模块权重或维度配额不同';
+  }
+
+  const signed = value => near(value, 0) ? '0.00' : `${value > 0 ? '+' : '−'}${fmt(Math.abs(value))}`;
+  const safetyCount = (runs, status) => runs.filter(run => run.safety === status).length;
+  const overCapCount = runs => runs.reduce((sum, run) => sum + run.deductions.filter(d => d.status === '超额封顶').length, 0);
+
+  function fileOverview(files, base, comparisons) {
+    const rows = files.map(file => {
+      const s = file.stats;
+      const cmp = comparisons.get(file.hash);
+      const label = `${file.name}${file === base ? '（基准）' : ''}`;
+      return [label,s.n,file.errors.length,fmt(s.avg),fmt(s.median),fmt(s.min),`${s.gte90} 条（${pct(s.gte90,s.n)}）`,s.low,
+        fmt(s.finalLoss),safetyCount(file.runs,'待复核'),overCapCount(file.runs),signed(s.avg-base.stats.avg),
+        cmp ? action('查看对照','compare-file',file.hash) : '—'];
+    });
+    const pairedRows = [...comparisons.values()].map(cmp => {
+      const n = cmp.matched.length;
+      const nineties = cmp.matched.filter(pair => pair.base.score < 90 && pair.target.score >= 90).length;
+      const fell = cmp.matched.filter(pair => pair.base.score >= 90 && pair.target.score < 90).length;
+      const quote = n ? signed(total(cmp.matched, p => p.delta) / n) : '—';
+      return [cmp.target.name,n,cmp.baseOnly,cmp.targetOnly,cmp.improved,cmp.equal,cmp.declined,nineties,fell,quote,
+        action('逐条查看','compare-paired',cmp.target.hash)];
+    });
+    return [
+      tableBlock('各文件总体得分', ['文件','有效记录','跳过','平均分','中位数','最低分','90 分及以上','低于 85 分','总分累计扣分','安全待复核','超额封顶条目','均分差','操作'],
+        rows, {numeric:[1,2,3,4,5,6,7,8,9,10,11], note:'基于每个文件的全部有效记录'}),
+      tableBlock('共同样本配对结果', ['对照文件','配对数','仅基准有','仅对照有','升分','持平','降分','升至 90 分及以上','降至 90 分以下','配对平均分差','操作'],
+        pairedRows, {numeric:[1,2,3,4,5,6,7,8,9], note:'每个对照文件分别与基准配对'})
+    ];
+  }
+
+  function breakdownRows(runs, kind) {
+    const deductions = runs.flatMap(run => run.deductions.map(deduction => ({...deduction, run})));
+    if (kind === 'field') {
+      return grouped(deductions.flatMap(deduction => allocatedFields(deduction).flatMap(segment => segment.fields.map(field => ({
+        run:deduction.run, module:deduction.module, field, weighted:segment.weighted / segment.fields.length
+      })))), ['module','field'], row => row.run);
+    }
+    return grouped(deductions, kind === 'module' ? ['module'] : ['module','dimension'], row => row.run);
+  }
+
+  function breakdownView(comparison, kind) {
+    const paired = state.compare.scope === 'paired';
+    const baseRuns = paired ? comparison.matched.map(p => p.base) : comparison.base.runs;
+    const targetRuns = paired ? comparison.matched.map(p => p.target) : comparison.target.runs;
+    const titles = {module:['模块扣分差异',['模块']], dimension:['模块与维度扣分差异',['模块','维度']], field:['字段扣分差异',['模块','字段']]};
+    const [title, labels] = titles[kind];
+    const metrics = ['基准扣分记录','对照扣分记录','基准累计扣分','对照累计扣分','累计扣分差','基准平均扣分','对照平均扣分','平均扣分差'];
+    if (!baseRuns.length || !targetRuns.length) return tableBlock(title,[...labels,...metrics],[]);
+    const byLabel = runs => new Map(breakdownRows(runs, kind).map(r => [JSON.stringify(r.labels), r]));
+    const before = byLabel(baseRuns), after = byLabel(targetRuns);
+    const keys = new Set([...before.keys(), ...after.keys()]);
+    const rows = [...keys].map(key => {
+      const a = before.get(key), b = after.get(key);
+      const baseLoss = a?.weighted || 0, targetLoss = b?.weighted || 0;
+      const baseAvg = baseLoss/baseRuns.length, targetAvg = targetLoss/targetRuns.length;
+      return {delta:targetAvg - baseAvg, cells:[...JSON.parse(key),a?.uniqueRuns || 0,b?.uniqueRuns || 0,fmt(baseLoss),fmt(targetLoss),
+        signed(targetLoss-baseLoss),fmt(baseAvg),fmt(targetAvg),signed(targetAvg-baseAvg)]};
+    }).sort((a,b) => Math.abs(b.delta)-Math.abs(a.delta));
+    return tableBlock(title,[...labels,...metrics],rows.map(r => r.cells),{
+      paginate:true, numeric:metrics.map((_, index) => labels.length + index),
+      note:`基准 ${baseRuns.length} 条 · 对照 ${targetRuns.length} 条 · 按每条平均扣分差的绝对值排序`
+    });
+  }
+
+  function pairedView(comparison) {
+    const query = state.compare.query.trim().toLowerCase();
+    const direction = state.compare.direction;
+    const matched = comparison.matched.filter(pair => {
+      if (query && !pair.id.toLowerCase().includes(query)) return false;
+      if (direction === 'improved') return pair.delta > 1e-7;
+      if (direction === 'declined') return pair.delta < -1e-7;
+      return direction !== 'equal' || near(pair.delta, 0);
+    }).sort((a,b) => Math.abs(b.delta) - Math.abs(a.delta) || a.id.localeCompare(b.id,'zh-CN',{numeric:true}));
+    state.visiblePairs = matched;
+    return tableBlock('共同样本逐条对照', ['样本编号','基准分','对照分','总分差','基准安全状态','对照安全状态','操作'],
+      matched.map((pair, i) => [pair.id,fmt(pair.base.score),fmt(pair.target.score),signed(pair.delta),safetyPill(pair.base.safety),
+        safetyPill(pair.target.safety),action('查看两份理由','compare-sample',i)]),
+      {paginate:true,numeric:[1,2,3],note:`显示 ${matched.length} / ${comparison.matched.length} 对样本 · 按总分差绝对值排序`});
+  }
+
+  function renderComparison() {
+    const files = state.files.filter(file => file.runs.length);
+    $('view').replaceChildren();
+    state.compareExport = [];
+    $('compareControls').hidden = files.length < 2;
+    if (files.length < 2) {
+      $('view').innerHTML = '<div class="empty">导入至少两个有有效结果的文件，即可开始对比。</div>';
+      state.view = [];
+      $('exportCsv').disabled = true;
+      return;
+    }
+    for (const file of files) {
+      if (!file.index) file.index = sampleIndex(file.runs);
+      if (!file.stats) file.stats = stats(file.runs);
+    }
+    const settings = state.compare;
+    const base = files.find(file => file.hash === settings.base) || files[0];
+    settings.base = base.hash;
+    const otherFiles = files.filter(file => file !== base);
+    const target = otherFiles.find(file => file.hash === settings.target) || otherFiles[0];
+    settings.target = target.hash;
+    const comparisons = new Map(otherFiles.map(file => [file.hash,compareFiles(base,file)]));
+    const comparison = comparisons.get(target.hash);
+    const choices = (id, list, selected) => {
+      $(id).replaceChildren(...list.map(file => new Option(file.name,file.hash)));
+      $(id).value = selected;
+    };
+    choices('compareBase',files,settings.base);
+    choices('compareTarget',otherFiles,settings.target);
+    $('compareMode').value = settings.mode;
+    $('compareScope').value = settings.scope;
+    $('compareDirection').value = settings.direction;
+    if ($('compareSearch').value !== settings.query) $('compareSearch').value = settings.query;
+    const aggregating = ['module','dimension','field'].includes(settings.mode);
+    $('compareScopeLabel').hidden = !aggregating;
+    $('compareTargetLabel').hidden = settings.mode === 'overview';
+    $('compareDirectionLabel').hidden = settings.mode !== 'samples';
+    $('compareSearchLabel').hidden = settings.mode !== 'samples';
+    const missing = base.index.withoutId + target.index.withoutId;
+    const repeated = base.index.repeated.size + target.index.repeated.size;
+    const details = [];
+    if (settings.mode === 'overview') {
+      details.push('同一文件内和对照文件内均唯一的样本编号参与配对。');
+      if (files.some(file => file.index.withoutId || file.index.repeated.size)) {
+        details.push('缺少编号或编号重复的记录保留在总体汇总，配对时跳过。');
+      }
+    } else {
+      const pairedOnly = aggregating && settings.scope === 'paired';
+      const baseRuns = pairedOnly ? comparison.matched.map(pair => pair.base) : base.runs;
+      const targetRuns = pairedOnly ? comparison.matched.map(pair => pair.target) : target.runs;
+      details.push(`配对 ${comparison.matched.length} 条，基准独有 ${comparison.baseOnly} 条，对照独有 ${comparison.targetOnly} 条。`);
+      if (missing || repeated) details.push(`两文件共有 ${missing} 条记录缺少编号、${repeated} 个文件内重复编号，配对时跳过。`);
+      details.push(`${scoringStatus(baseRuns,targetRuns)}。`);
+    }
+    details.push('差值按「对照减基准」计算。');
+    if (settings.mode === 'field') details.push('共享理由和超额封顶按现有规则估算分摊。');
+    $('compareNote').textContent = details.join(' ');
+    state.compareExport = [['基准文件',base.name]];
+    if (settings.mode !== 'overview') state.compareExport.push(['对照文件',target.name]);
+    if (aggregating) state.compareExport.push(['统计范围',settings.scope === 'paired' ? '仅共同样本' : '全部有效记录']);
+    state.compareExport.push(['对比说明',details.join(' ')]);
+    if (settings.mode === 'overview') state.view = fileOverview(files,base,comparisons);
+    else if (settings.mode === 'samples') state.view = [pairedView(comparison)];
+    else state.view = [breakdownView(comparison,settings.mode)];
+    $('view').innerHTML = state.view.map(tableHtml).join('');
+    $('exportCsv').disabled = !state.view.some(block => block.rows.length);
+  }
+
+  function showPairedSample(index) {
+    const pair = state.visiblePairs?.[index];
+    if (!pair) return;
+    const rows = [pair.base,pair.target].flatMap((run,i) => {
+      const prefix = i ? '对照' : '基准';
+      const reason = run.deductions.map(d => `${d.module} · ${d.dimension}…实扣 ${fmt(d.weighted)} 分\n${d.reason}`).join('\n\n');
+      return [
+        [`${prefix}文件`,`${run.source} · 记录 ${run.row} · ${fmt(run.score)} 分 · ${run.safety}`],
+        [`${prefix}扣分理由`,reason || '无扣分条目',true]
+      ];
+    });
+    showDialog(`样本 ${pair.id} · 总分差 ${signed(pair.delta)}`,rows);
+  }
+
+  function renderFiles() {
+    $('fileList').innerHTML = state.files.map((f, i) => `<div class="file-chip"><span>${escape(f.name)}</span><b>${f.runs.length} 条有效</b>
+      ${f.errors.length ? `<button data-action="errors" data-value="${i}">${f.errors.length} 条跳过</button>` : ''}
+      <button aria-label="移除 ${escape(f.name)}" data-action="remove" data-value="${i}">×</button></div>`).join('');
+    const skipped = total(state.files, f => f.errors.length);
+    $('status').className = `status ${state.files.length ? 'show' : ''} ${skipped ? 'error' : 'ok'}`;
+    $('status').textContent = `已导入 ${state.files.length} 个文件，共 ${state.runs.length} 条有效评测${skipped ? `，跳过 ${skipped} 条` : ''}${state.duplicates ? `，合并 ${state.duplicates} 条同批次重复运行` : ''}。`;
+    $('clearAll').disabled = !state.files.length;
+  }
+
+  function render() {
+    renderFiles();
+    $('main').hidden = !state.runs.length;
+    populateSelect('batchFilter', state.runs.map(r => r.batch), '全部批次');
+    populateSelect('moduleFilter', state.runs.flatMap(r => r.modules.map(m => m.module)), '全部模块');
+    populateSelect('dimensionFilter', state.deductions.map(d => d.dimension), '全部维度');
+    renderView();
+  }
+
+  function renderView() {
+    if (!state.runs.length) { $('exportCsv').disabled = true; return; }
+    $('summaryControls').hidden = state.tab === 'compare';
+    $('compareControls').hidden = true;
+    $('tabs').innerHTML = tabs.map(([key,label]) => `<button class="tab${state.tab === key ? ' active' : ''}" data-action="tab" data-value="${key}" aria-pressed="${state.tab === key}">${label}</button>`).join('');
+    if (state.tab === 'compare') { renderComparison(); return; }
+    const scope = reportScope();
+    const s = stats(scope.runs);
+    $('cards').innerHTML = [
+      ['评测记录',s.n,'条'],['平均分',fmt(s.avg),'满分 100'],['中位数',fmt(s.median),`最低 ${fmt(s.min)} · 最高 ${fmt(s.max)}`],
+      ['达到 90 分',s.gte90,pct(s.gte90,s.n)],['低于 85 分',s.low,pct(s.low,s.n)],['总分累计扣分',fmt(s.finalLoss),`${s.full} 条满分`]
+    ].map(([name,value,note]) => `<div class="card"><small>${escape(name)}</small><strong>${escape(value)}</strong><em>${escape(note)}</em></div>`).join('');
+    const top = grouped(scope.deductions, ['module']).slice(0,2);
+    const topLoss = total(top, t => t.weighted);
+    const selectedLoss = total(scope.deductions, d => d.weighted);
+    const head = scope.batch || '全部批次';
+    const topText = top.length ? `扣分最多的模块为${top.map(t => t.labels[0]).join('、')}，合计占${scope.filtered ? '筛选范围内' : ''}维度扣分的 ${pct(topLoss, selectedLoss)}。` : '当前扣分筛选没有匹配条目。';
+    const diff = !near(s.finalLoss, s.loss);
+    $('summaryNote').textContent = `${head}共 ${s.n} 条，平均 ${fmt(s.avg)} 分。${topText}${diff ? ` 总分累计扣分与维度实扣相差 ${fmt(s.finalLoss - s.loss)} 分，可对照样本总分和安全状态。` : ''}`;
+    $('scopeNote').textContent = scope.filtered ? '模块、维度与搜索用于筛选扣分及样本表。顶部分数卡、批次得分、得分分布与安全状态按批次统计。' : '顶部分数卡、批次得分、得分分布与安全状态按所选批次统计。';
+    state.view = viewBlocks(scope, s);
+    $('view').innerHTML = state.view.map(tableHtml).join('');
+    $('exportCsv').disabled = !state.view.some(b => b.rows.length);
+  }
+
+  function showDialog(title, items) {
+    $('modal').classList.remove('input-modal');
+    state.inputView = null;
+    $('modalTitle').textContent = title;
+    $('modalBody').innerHTML = `<dl class="kv">${items.map(([name, value, pre]) => `<dt>${escape(name)}</dt><dd>${pre ? `<pre class="reason">${escape(value)}</pre>` : escape(value)}</dd>`).join('')}</dl>`;
+    if (!$('modal').open) $('modal').showModal();
+  }
+  function showInputs(run, context = {}) {
+    if (!run) return;
+    state.inputView = {run,context,index:Math.max(0,run.inputs.findIndex(v => /原始资料|inputText/.test(v.name))),pretty:true};
+    $('modal').classList.add('input-modal');
+    $('modalTitle').textContent = '原始输入与扣分对照';
+    $('modalBody').innerHTML = `<div class="input-layout"><section class="input-context">
+      <h4>${escape(run.batch)} · ${escape(run.sample)}</h4>
+      <p class="input-meta">${escape(run.source)} · 记录 ${run.row}</p>
+      <h4>${escape([context.module,context.field,context.dimension].filter(Boolean).join(' · ') || '样本输入')}</h4>
+      ${context.weighted != null ? `<p>加权扣分：${fmt(context.weighted)}</p>` : ''}
+      <pre class="reason">${escape(context.reason || '可切换右侧栏目查看本条记录的输入。')}</pre>
+      </section><section><nav class="input-tabs" aria-label="原始输入栏目">${run.inputs.map((v,i)=>`<button class="btn secondary" data-action="input-tab" data-value="${i}" aria-pressed="false">${escape(v.name)}</button>`).join('')}</nav>
+      ${run.inputs.length ? `<div class="input-tools"><label>查找 <input id="inputSearch" type="search" placeholder="输入关键词"></label><button class="btn secondary" data-action="input-find">查找下一处</button><label><input id="inputPretty" type="checkbox" checked> 结构化阅读（解析换行）</label><button class="btn secondary" data-action="input-copy">复制原文</button></div><div id="inputStatus" class="input-meta" role="status"></div><textarea id="inputContent" class="input-content" readonly aria-label="原始输入全文" spellcheck="false"></textarea>` : '<p class="empty">此文件未包含原始输入。请导入同时包含输入和评测结果的文件。</p>'}
+      </section></div>`;
+    if (run.inputs.length) {
+      $('inputPretty').onchange = () => {state.inputView.pretty = $('inputPretty').checked; renderInputContent();};
+      $('inputSearch').oninput = () => { $('inputContent').setSelectionRange(0,0); };
+      $('inputSearch').onkeydown = event => {if(event.key === 'Enter') {event.preventDefault();findInputText();}};
+      renderInputContent();
+    }
+    if (!$('modal').open) $('modal').showModal();
+  }
+  // Decode JSON layers, not arbitrary backslashes: literal paths and plain text stay intact.
+  function parseInputValue(value) {
+    for (let layer=0; layer<8 && typeof value === 'string'; layer++) {
+      if (!/^[{["]/.test(value.trim())) break;
+      try {
+        const decoded = JSON.parse(value);
+        if (decoded === value) break;
+        value = decoded;
+      } catch {break;}
+    }
+    return value;
+  }
+  function readableInputValue(value, depth=0) {
+    const indent = '  '.repeat(depth);
+    if (depth > 30) return indent + (typeof value === 'string' ? value : JSON.stringify(value));
+    value = parseInputValue(value);
+    if (value !== null && typeof value === 'object') {
+      const entries = Object.entries(value);
+      if (!entries.length) return indent + (Array.isArray(value) ? '[]' : '{}');
+      return entries.map(([key,item]) => {
+        const label = Array.isArray(value) ? `[${Number(key)+1}]` : key;
+        const child = parseInputValue(item);
+        if (child !== null && typeof child === 'object') return `${indent}${label}:\n${readableInputValue(child,depth+1)}`;
+        const lines = readableInputValue(child,depth+1);
+        return `${indent}${label}: ${lines.slice((depth+1)*2)}`;
+      }).join('\n');
+    }
+    // Display decoded string values directly so JSON.stringify cannot re-escape line breaks.
+    const content = typeof value === 'string' ? (value || '""') : JSON.stringify(value);
+    return content.split(/\r\n|\r|\n/).map(line=>indent+line).join('\n');
+  }
+  function renderInputContent() {
+    const view = state.inputView, input = view.run.inputs[view.index];
+    let shown = input.raw, formatted = false;
+    if (view.pretty) {
+      const parsed = parseInputValue(input.raw);
+      if (parsed !== input.raw) {shown = readableInputValue(parsed); formatted = true;}
+    }
+    $('inputContent').value = shown;
+    $('inputStatus').textContent = !input.raw ? '该列在源文件中为空' : `${input.raw.length.toLocaleString('zh-CN')} 字符${formatted ? ' · 结构化阅读：已解析嵌套 JSON 与换行；复制时保留原文' : ''}`;
+    for (const button of $('modalBody').querySelectorAll('[data-action="input-tab"]')) {
+      const active = Number(button.dataset.value) === view.index;
+      button.classList.toggle('active',active); button.setAttribute('aria-pressed',String(active));
+    }
+  }
+  function findInputText() {
+    const area = $('inputContent'), query = $('inputSearch').value;
+    if (!query) return;
+    let found = area.value.indexOf(query,area.selectionEnd);
+    if (found < 0) found = area.value.indexOf(query);
+    if (found < 0) {$('inputStatus').textContent = '未找到该关键词';return;}
+    area.focus(); area.setSelectionRange(found,found+query.length);
+    // Measure the selected text at the textarea's wrapping width, then reveal it.
+    const mirror = document.createElement('div'), marker = document.createElement('span');
+    const style = getComputedStyle(area);
+    Object.assign(mirror.style,{position:'fixed',visibility:'hidden',pointerEvents:'none',boxSizing:'border-box',
+      width:`${area.clientWidth}px`,whiteSpace:'pre-wrap',overflowWrap:style.overflowWrap,
+      fontFamily:style.fontFamily,fontSize:style.fontSize,fontWeight:style.fontWeight,
+      lineHeight:style.lineHeight,letterSpacing:style.letterSpacing,padding:style.padding,tabSize:style.tabSize});
+    mirror.textContent = area.value.slice(0,found); marker.textContent = query; mirror.append(marker);
+    $('modalBody').append(mirror);
+    area.scrollTop = Math.max(0,marker.getBoundingClientRect().top-mirror.getBoundingClientRect().top-area.clientHeight/2);
+    mirror.remove();
+    $('inputStatus').textContent = `已选中匹配文字（第 ${found+1} 个字符）；再次查找可跳到下一处`;
+  }
+  async function copyInputText() {
+    const view = state.inputView, raw = view.run.inputs[view.index].raw;
+    try {
+      if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(raw);
+      else throw new Error('clipboard unavailable');
+      $('inputStatus').textContent = '已复制原文';
+    } catch {
+      const area = $('inputContent'), shown = area.value;
+      area.value = raw; area.focus(); area.select();
+      const copied = document.execCommand('copy'); area.value = shown;
+      $('inputStatus').textContent = copied ? '已复制原文' : '自动复制不可用，请取消结构化阅读后在文本框中全选复制';
+    }
+  }
+  function showDeduction(id) {
+    const d = state.byDeduction.get(id);
+    if (!d) return;
+    showDialog(`${d.module} · ${d.dimension}`, [
+      ['批次与样本',`${d.run.batch} / ${d.run.sample}`],['来源',`${d.run.source} · 记录 ${d.run.row}`],
+      ['配额 / 得分',`${fmt(d.cap)} / ${fmt(d.got)}`],['标称 / 加权实扣',`${fmt(d.nominal)} / ${fmt(d.weighted)}`],
+      ['配额状态',d.status],['原始扣分理由',d.reason,true]
+    ]);
+    $('modalBody').insertAdjacentHTML('afterbegin',`<button class="btn secondary" data-action="deduction-input" data-value="${d.id}">查看原始输入</button>`);
+  }
+  function showSample(key) {
+    const run = state.byRun.get(key);
+    if (!run) return;
+    showDialog(`${run.batch} · 样本 ${run.sample}`, [
+      ['来源',`${run.source} · 记录 ${run.row}`],['总分与安全状态',`${fmt(run.score)} · ${run.safety}`],
+      ['各模块加权得分',run.modules.map(m => `${m.module} ${fmt(m.score)} / ${fmt(m.max)}`).join('　')],
+      ['原始评测 JSON',JSON.stringify(run.ev,null,2),true]
+    ]);
+    $('modalBody').insertAdjacentHTML('afterbegin',`<button class="btn secondary" data-action="run-input" data-value="${run.key}">查看原始输入</button>`);
+  }
+
+  function exportCurrent() {
+    const plain = value => value?.reason ?? value?.pill ?? (value?.kind === 'deduction' ? state.byDeduction.get(Number(value.value))?.reason : '') ?? '';
+    const csvCell = value => {
+      const s = String(typeof value === 'object' && value !== null ? plain(value) : value ?? '').replace(/\r\n?|\n/g, ' ');
+      const safe = /^[\s]*[=+@-]/.test(s) ? "'" + s : s;
+      return `"${safe.replaceAll('"','""')}"`;
+    };
+    const blocks = state.view.filter(b => b.rows.length).map(block => ({
+      ...block, columns:block.headers.flatMap((header, index) => ['操作','分布'].includes(header) ? [] : [index])
+    }));
+    const width = Math.max(...blocks.map(block => block.columns.length));
+    const line = cells => [...cells, ...Array(width - cells.length).fill('')].map(csvCell).join(',');
+    const lines = blocks.flatMap((block, i) => [
+      ...(i ? [line([]), line([block.title])] : []),
+      line(block.columns.map(index => block.headers[index])),
+      ...block.rows.map(row => line(block.columns.map(index => {
+        const value = row[index];
+        return block.numeric?.includes(index) && typeof value === 'string' ? value.replaceAll(',', '') : value;
+      })))
+    ]);
+    if (state.tab === 'compare') lines.unshift(...state.compareExport.map(line), line([]));
+    const data = new Blob(['\ufeff', lines.join('\r\n')], {type:'text/csv;charset=utf-8'});
+    const url = URL.createObjectURL(data);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `病历文书评测_${tabs.find(t => t[0] === state.tab)[1]}.csv`;
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function setReasonExpanded(button, expanded) {
+    button.closest('.reason-cell').classList.toggle('expanded', expanded);
+    button.setAttribute('aria-expanded', String(expanded));
+    button.textContent = expanded ? '收起全文' : '展开全文';
+  }
+
+  document.addEventListener('click', event => {
+    const button = event.target.closest('[data-action]');
+    if (!button || button.disabled) return;
+    const {action:kind,value} = button.dataset;
+    const index = Number(value);
+    if (kind === 'tab') { state.tab = value; state.page = 0; renderView(); }
+    if (kind === 'page') { state.page = index; renderView(); $('view').scrollIntoView({block:'start'}); }
+    if (kind === 'toggle-reason') {
+      setReasonExpanded(button, button.getAttribute('aria-expanded') !== 'true');
+      return;
+    }
+    if (kind === 'expand-page-reasons' || kind === 'collapse-page-reasons') {
+      const expanded = kind === 'expand-page-reasons';
+      for (const toggle of $('view').querySelectorAll('.reason-toggle')) setReasonExpanded(toggle, expanded);
+      return;
+    }
+    if (kind === 'sort-segments' && index >= 0 && index <= 7) {
+      state.segmentSort = {column:index,direction:state.segmentSort.column === index ? (state.segmentSort.direction === 'asc' ? 'desc' : 'asc') : ([5,7].includes(index) ? 'desc' : 'asc')};
+      state.page = 0; renderView();
+    }
+    if (kind === 'segment-input') {const row = state.fieldRows[index]; if (row) showInputs(row.run,row);}
+    if (kind === 'run-input') showInputs(state.byRun.get(index));
+    if (kind === 'deduction-input') {const d = state.byDeduction.get(index); if(d) showInputs(d.run,d);}
+    if (kind === 'input-tab' && state.inputView?.run.inputs[index]) {state.inputView.index=index;renderInputContent();}
+    if (kind === 'input-find') findInputText();
+    if (kind === 'input-copy') copyInputText();
+    if (kind === 'deduction') showDeduction(index);
+    if (kind === 'compare-file' || kind === 'compare-paired') {
+      state.compare.target = value;
+      state.compare.mode = kind === 'compare-file' ? 'module' : 'samples';
+      state.compare.query = '';
+      state.compare.direction = 'all';
+      state.page = 0;
+      renderView();
+    }
+    if (kind === 'compare-sample') showPairedSample(index);
+    if (kind === 'sample') showSample(index);
+    if (kind === 'errors') showDialog('导入跳过的记录', [['来源',state.files[index].name],['记录与原因',state.files[index].errors.join('\n'),true]]);
+    if (kind === 'remove' && !state.busy) { state.files.splice(index,1); rebuild(); }
+  });
+  $('modalClose').onclick = () => $('modal').close();
+  $('modal').onclick = event => { if (event.target === $('modal')) $('modal').close(); };
+  $('fileInput').onchange = event => loadFiles([...event.target.files]);
+  $('dropZone').ondragover = event => { event.preventDefault(); $('dropZone').classList.add('drag'); };
+  $('dropZone').ondragleave = () => $('dropZone').classList.remove('drag');
+  $('dropZone').ondrop = event => { event.preventDefault(); $('dropZone').classList.remove('drag'); loadFiles([...event.dataTransfer.files]); };
+  document.addEventListener('dragover', event => { if ([...event.dataTransfer.types].includes('Files')) event.preventDefault(); });
+  document.addEventListener('drop', event => { if ([...event.dataTransfer.types].includes('Files')) event.preventDefault(); });
+  for (const id of ['batchFilter','moduleFilter','dimensionFilter']) $(id).onchange = () => { state.page = 0; renderView(); };
+  $('search').oninput = () => { state.page = 0; renderView(); };
+  $('resetFilter').onclick = () => {
+    for (const id of ['batchFilter','moduleFilter','dimensionFilter','search']) $(id).value = '';
+    state.page = 0;
+    renderView();
+  };
+  for (const [id, key] of Object.entries({compareBase:'base',compareTarget:'target',compareMode:'mode',compareScope:'scope',compareDirection:'direction'})) {
+    $(id).onchange = () => {
+      state.compare[key] = $(id).value;
+      state.page = 0;
+      renderComparison();
+    };
+  }
+  $('compareSearch').oninput = () => {
+    state.compare.query = $('compareSearch').value;
+    state.page = 0;
+    renderComparison();
+  };
+  $('exportCsv').onclick = exportCurrent;
+  $('clearAll').onclick = () => {
+    if (state.busy) return;
+    state.files = [];
+    $('search').value = '';
+    state.tab = 'overview';
+    state.compare = {base:'', target:'', mode:'overview', scope:'all', direction:'all', query:''};
+    rebuild();
+  };
+  render();
+})();
+
+</script>
+</body>
+</html>
