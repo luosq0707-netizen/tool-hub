@@ -593,6 +593,46 @@ body.focus-comparison #focusModeBtn{background:#eff5ff;border-color:#9abcf7;colo
 .backup-dialog-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:24px}
 @media(max-width:720px){.paragraph-tools{padding-left:7px;gap:2px}.paragraph-tools button{font-size:10px}.diff-navigation{width:100%;justify-content:space-between}.bulk-edit-layout{grid-template-columns:1fr}.bulk-column:first-child{border-right:0;border-bottom:1px solid var(--border)}.bulk-reference{max-height:25vh}.bulk-column:has(.bulk-host){order:-1}}
 
+#multiInputPane { display:contents; }
+#manualSplitter, #manualFocusButton { display:none; }
+.manual-active #manualFocusButton { display:inline-block; margin-left:0; }
+.manual-active.manual-focus #multiInputPane, .manual-active.manual-focus #manualSplitter { display:none; }
+body:has(.manual-active) { display:flex; flex-direction:column; height:100vh; height:100dvh; min-height:570px; }
+body:has(.manual-active) > .app-nav { flex:none; }
+#multiApp.manual-active { width:100%; min-height:0; flex:1; display:flex; flex-direction:column; padding-block:8px; margin-block:0; }
+.manual-active #multiInputPane { display:block; flex:0 0 var(--input-pane-height,32%); min-height:0; overflow:auto; overscroll-behavior:contain; }
+.manual-active #manualSplitter { display:flex; align-items:center; justify-content:center; gap:10px; min-height:26px; flex:none; color:#506684; font-size:11px; cursor:ns-resize; touch-action:none; user-select:none; }
+#manualSplitter::before,#manualSplitter::after { content:""; flex:1; height:1px; background:#c7d3e1; }
+#manualSplitter:is(:hover,:focus-visible) { background:#edf4ff; color:#1d4ed8; }
+.manual-active .compare-options { margin:3px 0 6px; flex:none; }
+.manual-active .multi-foot { display:none; }
+.manual-active #comparisonWorkspace { flex:1; min-height:0; grid-template-rows:minmax(0,1fr); }
+.manual-active .comparison-main { min-height:0; min-width:0; display:flex; flex-direction:column; }
+.manual-active #manualHistory { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:6px; }
+#multiResults .current-diff { outline:2px solid #4977c4; outline-offset:-2px; }
+.manual-active #multiResults { flex:1; min-height:0; overflow:auto; }
+.manual-active .together-card,.manual-active .pair-card { max-height:100%; display:flex; flex-direction:column; }
+.manual-active .together-card > *,.manual-active .pair-card > * { flex:none; }
+.manual-active .together-scroll,.manual-active .pair-body { flex:0 1 auto; min-height:0; max-height:none; }
+.manual-active .together-table th:first-child { position:sticky; }
+@media(max-width:600px) {
+  .manual-active .together-table th:first-child { left:auto; }
+  .manual-active .compare-options { gap:4px 10px; }
+  .manual-active .together-toolbar,.manual-active .together-note { padding:5px 8px; }
+}
+
+#resultShelf { position:fixed; top:var(--shelf-top,70px); left:0; bottom:0; width:var(--library-width); z-index:101; display:flex; flex-direction:column; background:#f0f2f5; border-right:1px solid var(--border); overflow:auto; }
+#resultShelf .library-list { min-height:72px; }
+#resultShelf .document-title { width:100%; }
+#shelfStatus:empty { display:none; }
+#shelfBackdrop { display:none; }
+@media(min-width:901px) {
+  body:has(#resultShelf:not([hidden])) #multiApp { width:calc(100% - var(--library-width)); margin-left:var(--library-width); }
+}
+@media(max-width:900px) {
+  #resultShelf { width:min(300px,85vw); top:0; z-index:125; }
+  #shelfBackdrop:not([hidden]) { display:block; position:fixed; inset:0; z-index:124; border:0; border-radius:0; background:#0f172a55; }
+}
 /* Continuous table results: the document scrolls vertically, columns horizontally. */
 .table-active .row-browser{position:sticky;top:14px;display:flex;flex-direction:column;max-height:calc(100vh - 28px)}
 .table-active .row-list{min-height:0;max-height:none;flex:1;overflow:auto}
@@ -849,12 +889,27 @@ body.focus-comparison #focusModeBtn{background:#eff5ff;border-color:#9abcf7;colo
   <rect x="28.5" y="24" width="9" height="7" rx="2" fill="#D6F5E8"/>
   <path d="M30.8 27.5h4.4M33 25.3v4.4" stroke="#1C9A6A" stroke-width="1.8" stroke-linecap="round"/>
   <path d="M11.5 33h5.5M29.5 33H35" stroke="#B3C0DD" stroke-width="1.5" stroke-linecap="round"/>
-</svg></span> 文本对比工具 <small>多文本版</small></span>
+</svg></span> 文本对比工具</span>
   <div class="app-tabs"><button data-workspace="legacy" class="active">双文本精细编辑</button><button data-workspace="manual">多文本对比</button><button data-workspace="table">表格列对比</button></div>
+  <button id="toggleResultShelf" hidden aria-controls="resultShelf">☰ 保存栏</button>
   <span class="local-badge">● 本机处理 · 可离线使用</span>
 </nav>
+<aside id="resultShelf" hidden aria-label="已保存对比">
+  <div class="library-head"><h2>已保存对比 <span id="shelfCount"></span></h2><button id="closeShelf" class="icon-button" aria-label="收起保存栏">☰</button></div>
+  <div class="library-actions">
+    <input id="shelfTitle" class="document-title" maxlength="120" placeholder="对比名称" aria-label="对比名称">
+    <button class="primary" id="saveResult">保存当前对比</button><button id="copyResult">另存为新记录</button>
+    <div class="backup-actions"><button id="exportShelf">导出记录</button><button id="importShelf">导入备份</button></div>
+    <input id="shelfFile" type="file" accept=".json" hidden>
+    <input id="shelfSearch" class="library-search" type="search" placeholder="搜索已保存的对比…" aria-label="搜索已保存的对比">
+    <span id="shelfStatus" class="muted" role="status"></span>
+  </div>
+  <div id="shelfList" class="library-list"></div>
+  <div class="library-foot">记录保存在当前浏览器。点击名称可恢复对比。</div>
+</aside>
+<button id="shelfBackdrop" hidden aria-label="关闭保存栏"></button>
 <main id="multiApp" class="multi-app" hidden>
-  <div class="multi-heading"><div><h1 id="multiTitle">把不同列的文本，放在一起看</h1><p id="multiSubtitle">导入表格，选好基准列和对比列，所有记录在同一页面连续展示，向下滚动即可查看。</p></div><button id="loadExample">试用示例</button></div>
+  <div id="multiInputPane"><div class="multi-heading"><div><h1 id="multiTitle">把不同列的文本，放在一起看</h1><p id="multiSubtitle">导入表格，选好基准列和对比列，所有记录在同一页面连续展示，向下滚动即可查看。</p></div><button id="loadExample">试用示例</button></div>
   <section id="tableSetup" class="setup-card">
     <div id="fileDrop" class="file-drop"><span class="file-icon">▦</span><div><strong id="fileName">拖入 CSV / XLSX 文件</strong><span id="fileMeta">支持单元格内换行、中文和多个工作表</span></div><button id="chooseFile" class="primary">选择文件</button><input id="tableFile" type="file" accept=".csv,.xlsx,.tsv" hidden></div>
     <div id="tableSettings" hidden>
@@ -869,6 +924,8 @@ body.focus-comparison #focusModeBtn{background:#eff5ff;border-color:#9abcf7;colo
     <div id="manualInputs" class="manual-inputs"></div><p id="manualSaveStatus" class="muted" role="status"></p>
   </section>
   <p id="importStatus" class="import-status" role="status" aria-live="polite"></p>
+  </div>
+  <div id="manualSplitter" role="separator" aria-label="调整文本输入区高度" aria-orientation="horizontal" aria-controls="multiInputPane" tabindex="0" title="上下拖动，或用上下方向键调整">向上拖动收起输入区</div>
   <div class="compare-options"><label>对比粒度 <select id="multiMode"><option value="char">按字符</option><option value="word">按词</option><option value="line">按行</option></select></label><label>结果视图 <select id="multiView"><option value="together">多列同屏</option><option value="side">分组并排</option><option value="inline">分组内联</option></select></label><label class="check-label"><input type="checkbox" id="multiTrim">忽略每行首尾空白</label><label class="check-label"><input type="checkbox" id="multiJson">JSON 转为可读文本</label><label class="check-label"><input type="checkbox" id="multiSame">高亮相同内容</label><button id="multiCompare" class="primary">开始对比</button></div>
   <div id="tableSummary" class="summary-strip" hidden></div>
   <div id="comparisonWorkspace" class="comparison-workspace">
@@ -878,18 +935,18 @@ body.focus-comparison #focusModeBtn{background:#eff5ff;border-color:#9abcf7;colo
     </aside>
     <section class="comparison-main"><div id="rowToolbar" class="row-toolbar" hidden><strong id="currentRowLabel"></strong><label>跳到原表行 <input id="jumpRow" type="number" min="1" aria-label="跳到原表行"></label><button id="jumpRowBtn">跳转</button><button id="tableBackToSetup">返回列设置</button><button id="exportReport">导出比较清单</button></div>
       <div class="result-legend"><span><i class="dot deletion"></i>基准中删除</span><span><i class="dot addition"></i>对比文本新增</span><span id="multiProgress" role="status" aria-live="polite"></span></div>
-      <div id="manualHistory" hidden><button id="manualUndo" title="撤销结果编辑" disabled>撤销编辑</button> <button id="manualRedo" title="重做结果编辑" disabled>重做</button></div>
-      <template id="manualEditTemplate"><span class="manual-edit-box"><textarea id="manualEditValue" rows="1" spellcheck="false"></textarea><span class="manual-edit-actions"><button type="button" id="manualEditSave" class="primary">保存</button><button type="button" id="manualEditCancel">取消</button></span></span></template>
+      <div id="manualHistory" hidden><button type="button" id="manualFocusButton" aria-controls="multiInputPane" aria-expanded="true" aria-pressed="false">专注对比</button><div class="diff-navigation" aria-label="当前显示页的差异导航"><button id="manualPrevDiff" disabled title="上一处差异（Alt + ↑）">↑ 上一处</button><span id="manualDiffCount" role="status">本页无差异</span><button id="manualNextDiff" disabled title="下一处差异（Alt + ↓）">下一处 ↓</button></div><button id="manualUndo" title="撤销 Ctrl/⌘ + Z" disabled>撤销</button> <button id="manualRedo" title="重做 Ctrl/⌘ + Shift + Z 或 Ctrl + Y" disabled>重做</button></div>
+      <template id="manualEditTemplate"><span class="manual-edit-box"><textarea id="manualEditValue" rows="1" spellcheck="false"></textarea><span class="manual-edit-actions"><button type="button" id="manualEditSave" class="primary">完成编辑</button><button type="button" id="manualEditCancel">取消</button><span>点击空白处完成 · Esc 取消</span></span></span></template>
       <div id="multiResults"><div class="multi-empty"><span>▤</span><h2>从一张表格开始</h2><p>例如：对比「原文」「模型 A」「模型 B」三列。<br>每一行是一组独立对比，原始文件不会被修改。</p></div></div>
     </section>
   </div>
-  <p class="multi-foot">表格仅在当前页面中读取，刷新后请重新选择文件。Excel 按单元格显示文本比较；公式使用文件保存时的结果，不在此重新计算。</p>
+  <p class="multi-foot">已保存的对比可从左侧保存栏重新打开。Excel 按单元格显示文本比较；公式使用文件保存时的结果，不在此重新计算。</p>
 </main>
 
 
 <aside class="library" id="library" aria-label="已保存文本">
-  <div class="library-head"><h2>已保存文本 <span id="recordCount"></span></h2><button class="icon-button" id="hideLibrary" title="隐藏侧栏" aria-label="隐藏已保存文本侧栏">☰</button></div>
-  <div class="library-actions"><button id="newDocument">＋ 新建文本对比</button><div class="backup-actions"><button id="exportLibrary">导出全部记录</button><button id="importLibrary">导入备份</button></div><input id="backupFile" type="file" accept=".json,application/json" hidden><p id="backupStatus" class="backup-status" role="status"></p><input class="library-search" id="searchDocuments" type="search" placeholder="搜索标题或文本…" aria-label="搜索已保存文本"></div>
+  <div class="library-head"><h2>已保存对比 <span id="recordCount"></span></h2><button class="icon-button" id="hideLibrary" title="隐藏侧栏" aria-label="隐藏已保存文本侧栏">☰</button></div>
+  <div class="library-actions"><button id="newDocument">＋ 新建文本对比</button><div class="backup-actions"><button id="exportLibrary">导出记录</button><button id="importLibrary">导入备份</button></div><input id="backupFile" type="file" accept=".json,application/json" hidden><p id="backupStatus" class="backup-status" role="status"></p><input class="library-search" id="searchDocuments" type="search" placeholder="搜索标题或文本…" aria-label="搜索已保存文本"></div>
   <div class="library-list" id="libraryList"></div>
   <div class="library-foot">仅保存在本机当前浏览器，不上传服务器。<br>清除浏览器数据、更换浏览器或移动此网页文件，可能无法找回记录。</div>
 </aside>
@@ -904,13 +961,13 @@ body.focus-comparison #focusModeBtn{background:#eff5ff;border-color:#9abcf7;colo
 <div class="wrap">
   <div class="document-bar">
     <input id="documentTitle" class="document-title" maxlength="120" placeholder="为这组文本起个名字…" aria-label="文本名称（修改后自动重命名）">
-    <button id="saveDocument" class="primary" title="保存 Ctrl/⌘ + S">保存文本</button>
+    <button id="saveDocument" class="primary" title="保存 Ctrl/⌘ + S">保存当前对比</button>
     <button id="saveCopy">另存为新记录</button>
     <span id="saveStatus" class="save-status" role="status" aria-live="polite"></span>
     <button id="reloadLibrary" hidden>重新载入本地记录</button>
   </div>
   <section id="sourceInputs">
-  <div class="storage-note">原文与新文一起保存。首次点击“保存文本”加入左侧列表；再次打开修改时自动更新。标题可直接修改。</div>
+  <div class="storage-note">原文与新文一起保存。首次点击“保存当前对比”加入左侧列表；再次打开修改时自动更新。标题可直接修改。</div>
   <div class="json-options" role="group" aria-label="JSON 处理选项">
     <label class="json-option"><input type="checkbox" id="autoJson" checked>粘贴时解析 JSON</label>
     <label class="json-option" title="勾选后显示原始转义；取消勾选后，对比结果立即展开换行等转义字符"><input type="checkbox" id="keepJsonEscapes" data-keep-json-escapes>保留 JSON 内转义</label>
@@ -970,7 +1027,7 @@ body.focus-comparison #focusModeBtn{background:#eff5ff;border-color:#9abcf7;colo
   </div>
 
   <div class="toolbar">
-    <button class="primary" id="compareBtn">对比</button>
+    <button class="primary" id="compareBtn">开始对比</button>
     <button id="swapBtn">↔ 交换</button>
     <button id="clearBtn">清空</button>
     <div class="modes">
@@ -984,7 +1041,7 @@ body.focus-comparison #focusModeBtn{background:#eff5ff;border-color:#9abcf7;colo
     </div>
     <button id="compactBtn" class="toggle" type="button" aria-pressed="false" disabled title="隐藏左右对齐用的占位，两栏各自连续排列">紧凑视图</button>
     <label class="blank-control">空白行 <select id="blankLineMode" aria-label="空白行处理"><option value="show">原样显示</option><option value="fold" selected>折叠</option><option value="ignore">忽略</option></select></label>
-    <button id="sameBtn" class="toggle" type="button" aria-pressed="false">高亮相同</button>
+    <button id="sameBtn" class="toggle" type="button" aria-pressed="false">高亮相同内容</button>
   </div>
   <div class="legend">
     <span><span class="chip del">删除</span> 原文中被移除</span>
@@ -1945,9 +2002,13 @@ function beginResultEdit(host, side, start, end) {
     beginContinuousEdit(side, paragraphStart, nextBreak < 0 ? value.length : cursor + nextBreak);
   });
   const hint = document.createElement('span'); hint.textContent = host.classList.contains('bulk-host') ? '实时同步 · Ctrl/⌘ + Enter 完成 · 可自由跨行选择' : '实时同步 · Ctrl/⌘ + Enter 完成 · 行首/行尾删除可合并相邻行';
-  footer.append(done, paragraphButton, deleteButton, hint); box.append(editor, footer);
+  const cancel = document.createElement('button');
+  cancel.type = 'button'; cancel.textContent = '取消';
+  cancel.onclick = cancelResultEdit;
+  footer.append(done, cancel, paragraphButton, deleteButton, hint); box.append(editor, footer);
   activeResultEdit = { session: ++editSession, host, source, editor, deleteButton, isLine: host.matches('.side .txt[data-edit-side]'),
-    prefix: original.slice(0, start), suffix: original.slice(end), originalLength: original.length };
+    prefix: original.slice(0, start), suffix: original.slice(end), originalLength: original.length,
+    checkpoint: { original, undo: undoStack.map(entry=>({...entry})), redo: redoStack.map(entry=>({...entry})) } };
   host.classList.add('editing');
   host.replaceChildren(box);
   editor.addEventListener('beforeinput', onBeforeInput);
@@ -1957,7 +2018,9 @@ function beginResultEdit(host, side, start, end) {
   editor.addEventListener('keydown', e => {
     if (e.isComposing || e.keyCode === 229) return;
     if (e.key === 'Escape' || (e.key === 'Enter' && (e.ctrlKey || e.metaKey))) {
-      e.preventDefault(); finishResultEdit(true); return;
+      e.preventDefault(); e.stopPropagation();
+      if(e.key==='Escape') cancelResultEdit(); else finishResultEdit(true);
+      return;
     }
     if (!e.altKey && !e.ctrlKey && !e.metaKey && (e.key === 'Backspace' || e.key === 'Delete')) {
       if (editor.value === '' && canDeleteEmptyLine()) { e.preventDefault(); deleteEmptyLine(); }
@@ -1975,6 +2038,23 @@ function beginResultEdit(host, side, start, end) {
   refreshEditor(); refreshDifferenceTools(); editor.focus(); editor.setSelectionRange(editor.value.length, editor.value.length);
   lastSnapshot = snapshot();
   editStatus.textContent = '正在编辑' + (side === 'left' ? '原文' : '新文');
+}
+function cancelResultEdit() {
+  const session = activeResultEdit;
+  if (!session) return;
+  const {original, undo, redo} = session.checkpoint;
+  session.source.value = original;
+  session.host.classList.remove('editing');
+  activeResultEdit = null;
+  pendingInput = null;
+  undoStack.splice(0, undoStack.length, ...undo);
+  redoStack.splice(0, redoStack.length, ...redo);
+  lastSnapshot = snapshot();
+  updateHistoryButtons();
+  scheduleLibrarySave();
+  render();
+  editStatus.textContent = '已取消本次编辑';
+  document.querySelector('[data-edit-document="' + session.source.id + '"]').focus();
 }
 function finishResultEdit(restoreFocus = false) {
   const s = activeResultEdit;
@@ -2410,6 +2490,7 @@ function setLibraryCollapsed(collapsed, save = true) {
   document.body.classList.toggle('library-hidden', collapsed);
   $('library').inert = collapsed;
   $('showLibrary').setAttribute('aria-expanded', String(!collapsed));
+  if(!document.body.classList.contains('multi-active'))$('toggleResultShelf').setAttribute('aria-expanded',String(!collapsed));
   if (save) scheduleLibrarySave();
 }
 function renderLibrary() {
@@ -2718,10 +2799,92 @@ function buildTogetherComparison(options) {
     if (el('multiTrim').checked) text = text.split('\n').map(s=>s.trim()).join('\n');
     return text;
   }
+  const splitter=el('manualSplitter'), inputPane=el('multiInputPane'), multiApp=el('multiApp');
+  let inputFraction=0.32, drag=null;
+  const manualFocusButton=el('manualFocusButton');
+  function setManualFocus(focused) {
+    multiApp.classList.toggle('manual-focus',focused);
+    manualFocusButton.textContent=focused?'退出专注':'专注对比';
+    manualFocusButton.setAttribute('aria-pressed',String(focused));
+    manualFocusButton.setAttribute('aria-expanded',String(!focused));
+    sizeManualPanes();
+  }
+  manualFocusButton.onclick=()=>setManualFocus(!multiApp.classList.contains('manual-focus'));
+  function sizeManualPanes(pixels) {
+    if(!multiApp.classList.contains('manual-active'))return;
+    const height=multiApp.clientHeight;
+    const fixedHeight=splitter.offsetHeight+multiApp.querySelector('.compare-options').offsetHeight+
+      el('manualHistory').offsetHeight+multiApp.querySelector('.result-legend').offsetHeight+48;
+    const maximum=Math.max(0,height-fixedHeight-180);
+    const size=Math.round(Math.max(0,Math.min(maximum,pixels ?? height*inputFraction)));
+    multiApp.style.setProperty('--input-pane-height',size+'px');
+    splitter.setAttribute('aria-valuemin','0');
+    splitter.setAttribute('aria-valuemax',maximum);
+    splitter.setAttribute('aria-valuenow',size);
+    splitter.setAttribute('aria-valuetext','输入区高度 '+size+' 像素');
+    if(pixels!==undefined && height)inputFraction=size/height;
+    inputPane.inert=size===0||multiApp.classList.contains('manual-focus');
+  }
+  const paneObserver=new ResizeObserver(()=>sizeManualPanes());
+  for(const node of [multiApp,multiApp.querySelector('.compare-options'),el('manualHistory')])paneObserver.observe(node);
+  splitter.onpointerdown=event=>{
+    if(event.button!==0||drag)return;
+    drag={id:event.pointerId,y:event.clientY,height:inputPane.offsetHeight,fraction:inputFraction};
+    splitter.setPointerCapture(event.pointerId);
+  };
+  splitter.onpointermove=event=>{
+    if(drag?.id===event.pointerId)sizeManualPanes(drag.height+event.clientY-drag.y);
+  };
+  splitter.onpointerup=event=>{
+    if(drag?.id!==event.pointerId)return;
+    if(drag.y-event.clientY>=40||inputPane.offsetHeight===0){
+      inputFraction=drag.fraction||0.32;
+      setManualFocus(true);
+      manualFocusButton.focus({preventScroll:true});
+    }
+  };
+  splitter.onlostpointercapture=()=>{drag=null;};
+  splitter.onkeydown=event=>{
+    const height=inputPane.offsetHeight;
+    const sizes={ArrowUp:height-32,ArrowDown:height+32,Home:0,End:multiApp.clientHeight};
+    if(Object.hasOwn(sizes,event.key)){
+      event.preventDefault();
+      if(sizes[event.key]<=0){setManualFocus(true);manualFocusButton.focus({preventScroll:true});}
+      else sizeManualPanes(sizes[event.key]);
+    }
+  };
+  const resultsPane=el('multiResults');
+  function canFocusFromResults(event){
+    return workspace==='manual'&&!multiApp.classList.contains('manual-focus')&&
+      !manualSession&&!event.target.closest('button,input,textarea,select')&&
+      resultsPane.querySelector('.together-table,.pair-body');
+  }
+  let scrollDistance=0,lastWheelTime=0,touchStart=null;
+  resultsPane.addEventListener('wheel',event=>{
+    const dy=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?resultsPane.clientHeight:1);
+    if(!canFocusFromResults(event)||event.ctrlKey||event.shiftKey||dy<=0||Math.abs(event.deltaX)>Math.abs(event.deltaY)){
+      scrollDistance=0;return;
+    }
+    if(event.timeStamp-lastWheelTime>200)scrollDistance=0;
+    lastWheelTime=event.timeStamp;scrollDistance+=dy;
+    if(scrollDistance>=40){scrollDistance=0;setManualFocus(true);}
+  },{passive:true});
+  resultsPane.addEventListener('touchstart',event=>{
+    touchStart=event.touches.length===1&&canFocusFromResults(event)?event.touches[0]:null;
+  },{passive:true});
+  resultsPane.addEventListener('touchmove',event=>{
+    if(!touchStart||event.touches.length!==1){touchStart=null;return;}
+    const point=event.touches[0],dy=touchStart.clientY-point.clientY;
+    if(dy>=40&&dy>Math.abs(point.clientX-touchStart.clientX)){
+      touchStart=null;setManualFocus(true);
+    }
+  },{passive:true});
   function switchWorkspace(value) {
     tableRestoreRow=null;
     if (workspace === 'legacy') finishResultEdit();
     workspace = value;
+    showShelfFor(value);
+    el('multiApp').classList.toggle('manual-active',value==='manual');
     el('multiApp').classList.toggle('table-active',value==='table');
     el('manualHistory').hidden=value!=='manual';
     document.body.classList.toggle('multi-active', value !== 'legacy');
@@ -2734,6 +2897,7 @@ function buildTogetherComparison(options) {
     el('multiSubtitle').textContent = value==='table' ? '导入表格，选好基准列和对比列，所有记录在同一页面连续展示，向下滚动即可查看。' : '每份文本分别与基准对比，支持增删高亮、JSON 阅读和精细编辑。';
     el('loadExample').textContent = '试用示例';
     status(value==='table' ? importedWarnings : '');
+    if(value==='manual')sizeManualPanes();else inputPane.inert=false;
     if(value==='table') refreshRows(); else { el('tableSummary').hidden = el('rowBrowser').hidden = el('rowToolbar').hidden = true; scheduleDiff(); }
   }
   document.querySelectorAll('[data-workspace]').forEach(b=>b.onclick=()=>switchWorkspace(b.dataset.workspace));
@@ -3099,6 +3263,7 @@ function buildTogetherComparison(options) {
     if(!nextFile)return;
     if(!/\.(csv|xlsx|tsv)$/i.test(nextFile.name)){status('请选择 .csv、.xlsx 或 .tsv 文件。',true);return;}
     if(nextFile.size>20*1024*1024){status('文件超过 20 MB，请拆分或精简后再导入。',true);return;}
+    if(file!==nextFile)detachRecord('table');
     file=nextFile;const id=++importRevision;invalidateImportedData();
     el('fileName').textContent=file.name;el('fileMeta').textContent='正在读取…';el('chooseFile').disabled=true;el('tableSettings').hidden=false;
     const csv=/\.(csv|tsv)$/i.test(file.name);el('encodingLabel').hidden=el('delimiterLabel').hidden=!csv;
@@ -3141,6 +3306,60 @@ function buildTogetherComparison(options) {
   async function copyText(text){let copied=false;try{await navigator.clipboard.writeText(text);copied=true;}catch(_){const area=document.createElement('textarea');area.value=text;area.style.cssText='position:fixed;left:-10000px';document.body.append(area);area.select();try{copied=document.execCommand('copy');}catch(_){}area.remove();}el('multiProgress').textContent=copied?'已复制完整原始文本':'无法自动复制，请在多文本输入框中手动复制。';}
   const manualUndo=[], manualRedo=[];
   let manualSession=null;
+  let manualDiffGroups=[], manualDiffIndex=-1;
+  function showManualDiffCount(){
+    el('manualPrevDiff').disabled=el('manualNextDiff').disabled=!manualDiffGroups.length||!!manualSession;
+    el('manualDiffCount').textContent=!manualDiffGroups.length?'本页无差异':
+      manualDiffIndex<0?'本页 '+manualDiffGroups.length+' 处差异':'本页第 '+(manualDiffIndex+1)+' / '+manualDiffGroups.length+' 处';
+  }
+  function indexManualDiffs(){
+    manualDiffIndex=-1;
+    manualDiffGroups=[];
+    if(workspace!=='manual')return;
+    const results=el('multiResults');
+    results.querySelectorAll('.current-diff').forEach(node=>node.classList.remove('current-diff'));
+    if(el('multiView').value==='together'){
+      for(const row of results.querySelectorAll('.together-table tbody tr')){
+        if(row.querySelector('.changed,.deleted,.gap,.add,.del'))manualDiffGroups.push([row]);
+      }
+    }else{
+      for(const card of results.querySelectorAll('.pair-body')){
+        const groups=new Map();
+        for(const node of card.querySelectorAll('[data-diff-id]')){
+          const id=node.dataset.diffId;
+          if(!groups.has(id))groups.set(id,[]);
+          groups.get(id).push(node);
+        }
+        manualDiffGroups.push(...groups.values());
+      }
+    }
+    showManualDiffCount();
+  }
+  function stepManualDiff(direction){
+    if(manualSession||el('multiResults').inert||!manualDiffGroups.length)return;
+    manualDiffGroups[manualDiffIndex]?.forEach(node=>node.classList.remove('current-diff'));
+    const count=manualDiffGroups.length;
+    manualDiffIndex=manualDiffIndex<0?(direction>0?0:count-1):(manualDiffIndex+direction+count)%count;
+    const group=manualDiffGroups[manualDiffIndex];
+    group.forEach(node=>node.classList.add('current-diff'));
+    group[0].scrollIntoView({block:'center',inline:'nearest'});
+    showManualDiffCount();
+  }
+  el('manualPrevDiff').onclick=()=>stepManualDiff(-1);
+  el('manualNextDiff').onclick=()=>stepManualDiff(1);
+  document.addEventListener('keydown',event=>{
+    if(workspace!=='manual'||event.defaultPrevented||event.isComposing||event.keyCode===229||
+       event.target.closest('textarea,input,select,[contenteditable="true"]'))return;
+    if(event.altKey&&!event.ctrlKey&&!event.metaKey&&['ArrowUp','ArrowDown'].includes(event.key)){
+      event.preventDefault();
+      stepManualDiff(event.key==='ArrowDown'?1:-1);
+    }else if((event.metaKey||event.ctrlKey)&&!event.altKey){
+      const key=event.key.toLowerCase();
+      if(key!=='z'&&key!=='y')return;
+      event.preventDefault();
+      el(key==='y'||event.shiftKey?'manualRedo':'manualUndo').click();
+    }
+  });
   function updateManualHistory(){el('manualUndo').disabled=!manualUndo.length;el('manualRedo').disabled=!manualRedo.length;}
   function clearManualHistory(){manualUndo.length=manualRedo.length=0;updateManualHistory();}
   el('manualInputs').addEventListener('click',e=>{if(e.target.closest('.format-text,.undo-format'))clearManualHistory();});
@@ -3199,6 +3418,7 @@ function buildTogetherComparison(options) {
     box.style.setProperty('--edit-width',Math.max(100,width)+'px');
     const area=box.querySelector('textarea');area.setAttribute('aria-label',(target.name||'未命名文本')+' · '+label);area.value=value;
     manualSession={target,before:target.text,start,end,host,original,area,initial:area.value};
+    showManualDiffCount();
     const fit=()=>{area.style.height='auto';area.style.height=area.scrollHeight+2+'px';};fit();area.oninput=fit;
     area.focus({preventScroll:true});area.setSelectionRange(caret,caret);
     box.querySelector('#manualEditSave').onclick=()=>finishManualEdit(true);
@@ -3211,15 +3431,13 @@ function buildTogetherComparison(options) {
   for(const type of ['dblclick','keydown'])el('multiResults').addEventListener(type,openManualEdit);
   document.addEventListener('click',event=>{
     if(!manualSession||workspace!=='manual'||event.button!==0)return;
-    if(event.target.closest('textarea,input,select,button,label,a[href],[contenteditable="true"],.manual-edit-box'))return;
-    // Keep other editable text available for the normal double-click action.
-    const other=event.target.closest('[data-manual-edit]');
-    if(other&&other!==manualSession.host)return;
-    event.preventDefault();event.stopPropagation();finishManualEdit(true,false);
+    // Only the input and its buttons keep the editor open. Padding around them is a commit target.
+    if(event.target.closest('.manual-edit-box textarea, .manual-edit-box button'))return;
+    finishManualEdit(true,false);
   },true);
   function finishManualEdit(save,focus=true,refresh=true){
     const session=manualSession;if(!session)return;
-    const {target,before,start,end,host,original,area}=session,value=area.value;manualSession=null;
+    const {target,before,start,end,host,original,area}=session,value=area.value;manualSession=null;showManualDiffCount();
     host.replaceChildren(...original);host.classList.remove('editing');if(focus)host.focus({preventScroll:true});
     if(!save||value===session.initial)return;
     if(target.text!==before||!texts.includes(target)){status('原稿已变更，请重新打开编辑。',true);return;}
@@ -3228,7 +3446,7 @@ function buildTogetherComparison(options) {
     while(manualUndo.length>1&&(manualUndo.length>50||manualUndo.reduce((n,c)=>n+c.before.length+c.after.length,0)>8*1024*1024))manualUndo.shift();
     if(refresh)refreshEditedManual();else{renderManual(false);saveManual();updateManualHistory();}
   }
-  function cancelDiff(){stopTableResults();if(manualSession)finishManualEdit(true,false,false);clearTimeout(diffTimer);diffRevision++;if(diffWorker){diffWorker.terminate();diffWorker=null;}compareQueue=[];pendingPair=null;el('multiProgress').textContent='';}
+  function cancelDiff(){manualDiffGroups=[];manualDiffIndex=-1;showManualDiffCount();stopTableResults();if(manualSession)finishManualEdit(true,false,false);clearTimeout(diffTimer);diffRevision++;if(diffWorker){diffWorker.terminate();diffWorker=null;}compareQueue=[];pendingPair=null;el('multiProgress').textContent='';}
   function scheduleDiff(){if(workspace==='table'&&tableResults&&el('multiResults').getBoundingClientRect().top<el('rowToolbar').getBoundingClientRect().bottom)tableRestoreRow=current;togetherPage=0;cancelDiff();el('multiResults').style.opacity='.55';el('multiResults').inert=true;el('multiProgress').textContent='等待刷新…';diffTimer=setTimeout(runDiff,220);}
   function getTexts(){if(workspace==='manual')return texts.map(t=>({...t}));const row=rows.find(r=>r.rowNumber===current);return row?[...selected].sort((a,b)=>a-b).map(i=>({id:i,name:colLabel(i),text:String(row.cells[i]??'')})):[];}
   function runDiff(restore={}){cancelDiff();el('multiResults').style.opacity='1';el('multiResults').inert=false;const source=getTexts(),baseId=workspace==='manual'?manualBase:base;
@@ -3301,7 +3519,7 @@ function buildTogetherComparison(options) {
         if(restoreScroll)scroll.scrollLeft=restoreScroll[0];restoreScroll=null;
         const coarse=result.stats.some(s=>s.coarse);
         card.querySelector('.together-note').textContent='基准中的红色表示至少一列删除或修改了这些内容；各对比列的绿色表示相对基准新增的内容。列较多时可左右滚动。'+(coarse?' 部分大段差异按整段标记，内容完整保留。':'');
-        el('multiProgress').textContent='已完成 '+togetherSource.length+' 列同屏对比';
+        indexManualDiffs();el('multiProgress').textContent='已完成 '+togetherSource.length+' 列同屏对比';
       };
       diffWorker.onerror=()=>{cancelDiff();el('multiProgress').textContent='对比中断，请重新点击“开始对比”。';};
       sendTogether();
@@ -3329,7 +3547,7 @@ function buildTogetherComparison(options) {
       const notice=card.querySelector('.pair-notice');notice.hidden=!r.coarse;notice.textContent=r.coarse?'大段差异已按整段标记，文字完整保留；可切换“按行”查看。':'';
       const footer=card.querySelector('.pair-footer');footer.hidden=r.total<=1;footer.querySelector('span').textContent='第 '+(r.page+1)+' / '+r.total+' 页';footer.querySelector('.pair-prev').disabled=r.page===0;footer.querySelector('.pair-next').disabled=r.page+1>=r.total;
     }
-    if(compareQueue.length)sendNextPair();else el('multiProgress').textContent='已完成 '+lastPairs.length+' 组对比';
+    if(compareQueue.length)sendNextPair();else {indexManualDiffs();el('multiProgress').textContent='已完成 '+lastPairs.length+' 组对比';}
   }
   for(const id of ['multiMode','multiView','multiSame'])el(id).onchange=()=>{saveManual();scheduleDiff();};
   for(const id of ['multiTrim','multiJson'])el(id).onchange=()=>{saveManual();workspace==='table'?refreshRows():scheduleDiff();};
@@ -3346,10 +3564,10 @@ function buildTogetherComparison(options) {
   el('loadExample').onclick=()=>{
     if(workspace==='manual'){
       if(texts.some(t=>t.text)&&!confirm('用示例替换当前多文本草稿？'))return;
-      texts=[{id:1,name:'基准文本',text:'项目名称：客户服务助手\n支持语言：中文、英文\n响应时间：3 秒\n上线日期：11 月 20 日'},{id:2,name:'模型 A',text:'项目名称：客户服务助手\n支持语言：中文、英文、日文\n响应时间：2 秒\n上线日期：11 月 20 日'},{id:3,name:'模型 B',text:'项目名称：智能服务助手\n支持语言：中文、英文\n响应时间：3 秒\n上线日期：11 月 25 日\n新增：人工转接'}];manualBase=1;nextTextId=4;renderManual();saveManual();scheduleDiff();return;
+      detachRecord('manual');texts=[{id:1,name:'基准文本',text:'项目名称：客户服务助手\n支持语言：中文、英文\n响应时间：3 秒\n上线日期：11 月 20 日'},{id:2,name:'模型 A',text:'项目名称：客户服务助手\n支持语言：中文、英文、日文\n响应时间：2 秒\n上线日期：11 月 20 日'},{id:3,name:'模型 B',text:'项目名称：智能服务助手\n支持语言：中文、英文\n响应时间：3 秒\n上线日期：11 月 25 日\n新增：人工转接'}];manualBase=1;nextTextId=4;renderManual();saveManual();scheduleDiff();return;
     }
     const data=[['记录编号','原文','模型 A','模型 B'],['TASK-001','标题：服务方案\n响应时间：3 秒\n支持中文','标题：服务方案\n响应时间：2 秒\n支持中文、英文','标题：智能服务方案\n响应时间：3 秒\n支持中文'],['TASK-002','本周已完成全部测试。','本周已完成全部测试。','本周已完成全部测试。'],['TASK-003','版本号：1.0\n上线日期：11 月 20 日','版本号：1.1\n上线日期：11 月 20 日','版本号：1.1\n上线日期：11 月 25 日'],['TASK-004','{"标题":"项目小结","内容":"已完成测试\\n等待上线"}','{"标题":"项目小结","内容":"已完成测试\\n已上线"}','{"标题":"项目小结","内容":"已完成测试\\n等待上线"}'],['TASK-005','','补充内容','']];
-    importRevision++;if(importWorker)importWorker.terminate();importWorker=null;file=null;matrix=data;activeSheet='示例';importedWarnings='这是内置示例。选择自己的 CSV / XLSX 文件即可开始。';
+    detachRecord('table');importRevision++;if(importWorker)importWorker.terminate();importWorker=null;file=null;matrix=data;activeSheet='示例';importedWarnings='这是内置示例。选择自己的 CSV / XLSX 文件即可开始。';
     el('fileName').textContent='示例 · 多模型文本对比';el('fileMeta').textContent='5 条记录 · 4 列 · 包含多行文本、JSON 和空值';el('tableSettings').hidden=false;el('chooseFile').disabled=false;el('encodingLabel').hidden=el('delimiterLabel').hidden=true;
     fillSelect(el('sheetSelect'),[['示例','示例']], '示例');el('sheetSelect').disabled=true;el('headerRow').value=1;el('hasHeader').checked=true;el('onlyDifferent').checked=false;el('rowSearch').value='';buildColumns(true);selected=new Set([1,2,3]);base=1;buildColumns(false);el('labelColumn').value='0';renderRowList();status(importedWarnings);
   };
@@ -3377,6 +3595,190 @@ function buildTogetherComparison(options) {
       return {key:MANUAL_KEY,previousRaw:manualStorageRaw,nextRaw,added,commit(){clearTimeout(manualTimer);texts=nextTexts;manualBase=nextBase;nextTextId=id;manualStorageRaw=nextRaw;applyManualSettings(settings);renderManual();if(workspace==='manual')scheduleDiff();el('manualSaveStatus').textContent='已合并导入多文本草稿。';}};
     }
   };
+
+  const narrowShelf=matchMedia('(max-width:900px)');
+  let shelfOpen=!narrowShelf.matches, shelfDB, shelfRows=[], shelfEpoch=0, shelfBusy=false;
+  const shelfState={manual:{},table:{}};
+  function shelfLayout(){
+    const visible=workspace!=='legacy';
+    el('toggleResultShelf').hidden=false;
+    el('toggleResultShelf').setAttribute('aria-controls',visible?'resultShelf':'library');
+    el('toggleResultShelf').setAttribute('aria-expanded',String(visible?shelfOpen:!libraryState.collapsed));
+    el('resultShelf').hidden=el('shelfBackdrop').hidden=!visible||!shelfOpen;
+    document.body.style.setProperty('--shelf-top',Math.max(0,document.querySelector('.app-nav').getBoundingClientRect().bottom)+'px');
+  }
+  function closeShelf(){shelfOpen=false;shelfLayout();el('toggleResultShelf').focus();}
+  el('closeShelf').onclick=el('shelfBackdrop').onclick=closeShelf;
+  el('toggleResultShelf').onclick=()=>{if(workspace==='legacy'){setLibraryCollapsed(!libraryState.collapsed);return;}shelfOpen=!shelfOpen;shelfLayout();if(shelfOpen)el('shelfTitle').focus();};
+  narrowShelf.addEventListener('change',()=>{shelfOpen=!narrowShelf.matches;shelfLayout();});
+  new ResizeObserver(shelfLayout).observe(document.querySelector('.app-nav'));
+  window.addEventListener('scroll',()=>{if(workspace==='table'&&shelfOpen)shelfLayout();},{passive:true});
+  function openShelfDB(){
+    if(!shelfDB)shelfDB=new Promise((resolve,reject)=>{
+      const req=indexedDB.open('text-comparison-records:'+location.pathname,1);
+      req.onupgradeneeded=()=>{
+        req.result.createObjectStore('titles',{keyPath:'id'}).createIndex('kind','kind');
+        req.result.createObjectStore('contents');
+      };
+      req.onsuccess=()=>resolve(req.result);
+      req.onerror=()=>reject(req.error);
+    }).catch(e=>{shelfDB=null;throw e;});
+    return shelfDB;
+  }
+  async function readShelf(store,operation){
+    const db=await openShelfDB();
+    return new Promise((resolve,reject)=>{
+      const req=operation(db.transaction(store).objectStore(store));
+      req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+    });
+  }
+  async function writeShelf(records,expected,remove=false){
+    const db=await openShelfDB();
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction(['titles','contents'],'readwrite');
+      const titles=tx.objectStore('titles'),contents=tx.objectStore('contents');
+      let conflict=false;
+      for(const {meta,data} of records){
+        const read=titles.get(meta.id);
+        read.onsuccess=()=>{
+          if(read.result?.revision!==expected){conflict=true;tx.abort();return;}
+          if(remove){titles.delete(meta.id);contents.delete(meta.id);}
+          else{titles.put(meta);contents.put(data,meta.id);}
+        };
+      }
+      tx.oncomplete=resolve;
+      tx.onabort=()=>reject(conflict?Error('记录已在另一窗口变更，请重新打开或另存为新记录。'):tx.error);
+    });
+  }
+  function renderShelf(){
+    const list=el('shelfList'),query=el('shelfSearch').value.trim().toLocaleLowerCase();
+    list.replaceChildren();el('shelfCount').textContent=shelfRows.length;
+    for(const meta of shelfRows.filter(r=>r.title.toLocaleLowerCase().includes(query))){
+      const row=document.createElement('div'),open=document.createElement('button'),del=document.createElement('button');
+      row.className='library-item'+(shelfState[workspace]?.meta?.id===meta.id?' selected':'');
+      open.className='library-open';open.innerHTML='<strong></strong><small></small>';
+      open.firstChild.textContent=meta.title;open.lastChild.textContent=meta.summary+' · '+new Date(meta.updated).toLocaleDateString();
+      del.className='library-delete';del.textContent='×';del.setAttribute('aria-label','删除 '+meta.title);
+      open.onclick=()=>shelfAction(()=>reopenResult(meta));
+      del.onclick=()=>shelfAction(async()=>{
+        if(!confirm('删除“'+meta.title+'”？'))return;
+        await writeShelf([{meta}],meta.revision,true);
+        if(shelfState[meta.kind].meta?.id===meta.id)detachRecord(meta.kind);
+        await refreshShelf();
+      });
+      row.append(open,del);list.append(row);
+    }
+    if(!list.childElementCount){const empty=document.createElement('p');empty.className='library-empty';empty.textContent=query?'没有匹配的记录':'还没有保存的对比';list.append(empty);}
+  }
+  async function refreshShelf(){
+    const kind=workspace,epoch=++shelfEpoch;
+    if(kind==='legacy')return;
+    const entries=await readShelf('titles',s=>s.index('kind').getAll(kind));
+    if(epoch!==shelfEpoch||workspace!==kind)return;
+    shelfRows=entries.sort((a,b)=>b.updated-a.updated);renderShelf();
+  }
+  function shelfError(e){el('shelfStatus').textContent='操作失败：'+(e?.message||'当前浏览器无法保存记录。');}
+  function showShelfFor(kind){
+    shelfLayout();shelfEpoch++;
+    if(kind==='legacy')return;
+    shelfRows=[];el('shelfTitle').value=shelfState[kind].title||'';el('shelfSearch').value='';el('shelfStatus').textContent='';
+    renderShelf();refreshShelf().catch(shelfError);
+  }
+  function detachRecord(kind){
+    shelfState[kind]={};
+    if(workspace===kind){el('shelfTitle').value='';el('shelfStatus').textContent='';renderShelf();}
+  }
+  el('shelfTitle').oninput=()=>shelfState[workspace].title=el('shelfTitle').value;
+  el('shelfSearch').oninput=renderShelf;
+  async function shelfAction(action){
+    if(shelfBusy)return;shelfBusy=true;
+    try{await action();}catch(e){shelfError(e);}finally{shelfBusy=false;}
+  }
+  function snapshot(kind){
+    if(kind==='manual')return window.multiBackup.export();
+    return {matrix,name:el('fileName').textContent,sheet:activeSheet,selected:[...selected],base,current,
+      header:el('headerRow').value,hasHeader:el('hasHeader').checked,label:el('labelColumn').value,
+      query:el('rowSearch').value,onlyDifferent:el('onlyDifferent').checked,settings:manualSettings()};
+  }
+  function hasData(kind){return kind==='manual'?texts.some(t=>t.text):matrix.length>0;}
+  function signature(data){return JSON.stringify({...data,matrix:undefined});}
+  function restoreResult(kind,data){
+    applyManualSettings(data.settings);
+    if(kind==='manual'){
+      texts=data.texts;manualBase=data.manualBase;nextTextId=Math.max(data.nextTextId||1,...texts.map(t=>t.id+1));
+      renderManual();saveManual();scheduleDiff();return;
+    }
+    ++importRevision;importWorker?.terminate();importWorker=null;file=null;clearTimeout(filterTimer);
+    matrix=data.matrix;activeSheet=data.sheet;fileSheetNames=[activeSheet];selected=new Set(data.selected);base=data.base;current=data.current;
+    importedWarnings='已恢复保存的工作表。';el('fileName').textContent=data.name;
+    el('fileMeta').textContent=activeSheet+' · '+matrix.length+' 行（含表头及空行）';
+    el('tableSettings').hidden=false;el('chooseFile').disabled=false;
+    fillSelect(el('sheetSelect'),[[activeSheet,activeSheet]],activeSheet);el('sheetSelect').disabled=true;
+    el('delimiterLabel').hidden=el('encodingLabel').hidden=true;
+    el('headerRow').value=data.header;el('hasHeader').checked=data.hasHeader;el('onlyDifferent').checked=data.onlyDifferent;el('rowSearch').value=data.query;
+    buildColumns(false);el('labelColumn').value=data.label;refreshRows();tableRestoreRow=current;status(importedWarnings);
+  }
+  async function reopenResult(meta){
+    const kind=meta.kind,data=await readShelf('contents',s=>s.get(meta.id));if(workspace!==kind)return;
+    if(!data)throw Error('记录已删除，请重新打开保存栏。');
+    const currentData=snapshot(kind),state=shelfState[kind];
+    const dirty=state.saved!==signature(currentData)||state.matrix!==currentData.matrix||state.title!==state.meta?.title;
+    if(hasData(kind)&&dirty&&(signature(currentData)!==signature(data)||kind==='table'&&currentData.matrix!==data.matrix)&&
+      !confirm('打开这条记录将替换当前页面的内容。继续打开？'))return;
+    restoreResult(kind,data);shelfState[kind]={title:meta.title,meta,saved:signature(data),matrix:data.matrix};
+    el('shelfTitle').value=meta.title;el('shelfStatus').textContent='已打开';renderShelf();
+    if(narrowShelf.matches)closeShelf();
+  }
+  async function saveResult(copy){
+    const kind=workspace,state=shelfState[kind],data=snapshot(kind);
+    if(!hasData(kind))throw Error(kind==='manual'?'请先输入要保存的文本。':'请先导入表格。');
+    const previous=copy?null:state.meta;
+    let title=el('shelfTitle').value.trim()||(kind==='table'?data.name:texts.find(t=>t.text)?.text.trim().split(/\r?\n/)[0]?.slice(0,40))||'未命名对比';
+    if(copy&&title===state.meta?.title)title=(title+'（副本）').slice(0,120);
+    const meta={kind,title,id:previous?.id||crypto.randomUUID(),revision:crypto.randomUUID(),updated:Date.now(),
+      summary:kind==='manual'?texts.length+' 份文本':activeSheet+' · '+rows.length+' 条记录'};
+    await writeShelf([{meta,data}],previous?.revision);
+    if(shelfState[kind]===state){
+      shelfState[kind]={meta,title,saved:signature(data),matrix:data.matrix};
+      if(workspace===kind){el('shelfTitle').value=title;el('shelfStatus').textContent='已保存';el('shelfSearch').value='';}
+    }
+    await refreshShelf();
+  }
+  el('saveResult').onclick=()=>shelfAction(()=>saveResult(false));
+  el('copyResult').onclick=()=>shelfAction(()=>saveResult(true));
+  document.addEventListener('keydown',e=>{
+    if(workspace==='legacy')return;
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'&&!e.isComposing){e.preventDefault();shelfAction(()=>saveResult(false));}
+    if(e.key==='Escape'&&narrowShelf.matches&&shelfOpen)closeShelf();
+  });
+  el('exportShelf').onclick=()=>shelfAction(async()=>{
+    const kind=workspace,db=await openShelfDB();
+    const records=await new Promise((resolve,reject)=>{
+      const tx=db.transaction(['titles','contents']),records=[];
+      tx.objectStore('titles').index('kind').getAll(kind).onsuccess=e=>{
+        for(const meta of e.target.result)tx.objectStore('contents').get(meta.id).onsuccess=e=>records.push({meta,data:e.target.result});
+      };
+      tx.oncomplete=()=>resolve(records);tx.onabort=()=>reject(tx.error);
+    });
+    if(!records.length)throw Error('没有可导出的已保存记录。');
+    const url=URL.createObjectURL(new Blob([JSON.stringify({format:'comparison-shelf-v1',kind,records})],{type:'application/json'}));
+    const a=document.createElement('a');a.href=url;a.download=(kind==='manual'?'多文本对比':'表格列对比')+'_保存记录.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);
+  });
+  el('importShelf').onclick=()=>el('shelfFile').click();
+  el('shelfFile').onchange=()=>shelfAction(async()=>{
+    const kind=workspace,backupFile=el('shelfFile').files[0];el('shelfFile').value='';if(!backupFile)return;
+    const backup=JSON.parse(await backupFile.text());
+    if(backup.format!=='comparison-shelf-v1'||backup.kind!==kind||!Array.isArray(backup.records))throw Error('请选择当前对比类型的保存栏备份。');
+    const records=backup.records.map(({meta,data})=>{
+      if(typeof meta?.title!=='string'||!data)throw Error('备份记录不完整。');
+      if(kind==='manual')validateManualBackup(data);
+      else if(!Array.isArray(data.matrix)||!data.matrix.length||!data.matrix.every(r=>Array.isArray(r)&&r.every(v=>v==null||['string','number','boolean'].includes(typeof v)))||
+        !Array.isArray(data.selected)||!data.selected.every(Number.isSafeInteger)||!Number.isSafeInteger(data.base)||typeof data.sheet!=='string'||typeof data.name!=='string')throw Error('工作表数据不完整。');
+      return {meta:{title:meta.title.slice(0,120),summary:String(meta.summary||''),kind,id:crypto.randomUUID(),revision:crypto.randomUUID(),updated:Date.now()},data};
+    });
+    await writeShelf(records,undefined);await refreshShelf();
+    if(workspace===kind)el('shelfStatus').textContent='已新增 '+records.length+' 条记录。';
+  });
 
   restoreManual();renderManual();switchWorkspace('legacy');
 })();
