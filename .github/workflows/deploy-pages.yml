@@ -23,6 +23,19 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Validate HTML files before publishing
+        run: |
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          pages = list(Path('.').rglob('*.html'))
+          assert pages, 'No HTML pages found'
+          for page in pages:
+              raw = page.read_bytes()
+              text = raw.decode('utf-8-sig')
+              assert '\x00' not in text, f'{page}: binary content found'
+              assert text.lstrip().lower().startswith('<!doctype html>'), f'{page}: missing HTML doctype'
+          print(f'Validated {len(pages)} UTF-8 HTML pages')
+          PYTHON
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact
